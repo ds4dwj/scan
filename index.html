@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<meta name="robots" content="noindex,nofollow">
+<title>재고 실사 스캔</title>
+<style>
+/* 창고에서 들고 쓰는 뷰파인더 화면. 밝은 곳에서도 보이게 대비를 세게. */
+:root{
+  --bg:#0e1116; --panel:#171c24; --panel2:#212834; --line:#2e3744;
+  --fg:#eef2f7; --muted:#97a3b4;
+  --go:#22c55e; --go-dim:#143021;
+  --warn:#f59e0b; --warn-dim:#3a2c0c;
+  --bad:#ef4444; --bad-dim:#3a1616;
+  --key:#3b82f6;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:16px;line-height:1.5;
+  padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);
+  display:flex;flex-direction:column;overflow-x:hidden;-webkit-text-size-adjust:100%}
+.pad{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+[hidden]{display:none!important}
+
+header{background:var(--panel);border-bottom:1px solid var(--line);padding-block:8px 10px;flex:0 0 auto}
+.top{display:flex;align-items:center;gap:8px}
+.top h1{font-size:.95rem;margin:0;font-weight:700;flex:1;letter-spacing:-.01em}
+.pill{font-family:var(--mono);font-size:.76rem;padding:3px 9px;border-radius:999px;background:var(--panel2);color:var(--muted);white-space:nowrap}
+.pill.n{background:var(--go-dim);color:var(--go);font-weight:700}
+.ctx{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-top:8px}
+label.lab{display:block;font-size:.62rem;letter-spacing:.08em;color:var(--muted);margin-bottom:3px}
+input,select{font-family:inherit;font-size:16px;color:var(--fg);background:var(--panel2);border:1px solid var(--line);
+  border-radius:8px;padding:8px 9px;width:100%;min-width:0}
+input:focus,select:focus{outline:2px solid var(--key);outline-offset:1px}
+
+main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.view{position:relative;background:#000;aspect-ratio:4/3;max-height:42vh;overflow:hidden;flex:0 0 auto}
+.view video{width:100%;height:100%;object-fit:cover;display:block}
+.view .guide{position:absolute;inset:20% 8%;border:2px solid rgba(255,255,255,.45);border-radius:12px;pointer-events:none}
+.view .guide::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:var(--go);opacity:.8}
+.view .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:20px;color:var(--muted);font-size:.92rem;background:#000}
+.view.live .msg{display:none}
+.flash{position:absolute;inset:0;pointer-events:none;opacity:0}
+.flash.g{background:var(--go)} .flash.b{background:var(--bad)}
+@keyframes fl{from{opacity:.55}to{opacity:0}}
+.flash.on{animation:fl .26s ease-out}
+
+.bar{display:flex;gap:7px;padding-block:9px;flex:0 0 auto}
+button{font-family:inherit;font-size:1rem;border:1px solid var(--line);background:var(--panel2);color:var(--fg);
+  border-radius:10px;padding:13px 12px;cursor:pointer}
+button:active{transform:translateY(1px)}
+button:focus-visible{outline:2px solid var(--key);outline-offset:2px}
+.go-btn{flex:1;background:var(--key);border-color:transparent;font-weight:700;font-size:1.05rem}
+.stop-btn{flex:1;background:var(--bad-dim);border-color:var(--bad);color:var(--bad);font-weight:700}
+.sub{flex:0 0 auto;font-size:.86rem;padding:13px 11px}
+
+#ask{background:var(--panel);border:2px solid var(--go);border-radius:12px;padding:12px;margin-bottom:9px}
+#ask .raw{font-family:var(--mono);font-size:.76rem;color:var(--muted);word-break:break-all}
+#ask .part{font-family:var(--mono);font-size:1.28rem;font-weight:700;word-break:break-all;margin:2px 0 8px}
+#ask .grid{display:grid;grid-template-columns:1fr 118px;gap:8px;align-items:end}
+#ask .btns{display:grid;grid-template-columns:1fr 96px;gap:8px;margin-top:10px}
+#ask .save{background:var(--go);border-color:transparent;color:#07140c;font-weight:700}
+
+.tabs{display:flex;gap:4px;background:var(--panel2);padding:4px;border-radius:10px;margin-bottom:8px;flex:0 0 auto}
+.tabs button{flex:1;background:transparent;border:none;padding:8px 4px;font-size:.88rem;color:var(--muted);border-radius:7px}
+.tabs button[aria-selected="true"]{background:var(--panel);color:var(--fg);font-weight:700}
+
+.panes{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:20px;-webkit-overflow-scrolling:touch}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:9px 11px;margin-bottom:6px;
+  display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:center}
+.item .p{font-family:var(--mono);font-weight:700;font-size:.97rem;word-break:break-all}
+.item .q{font-family:var(--mono);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.item .m{grid-column:1/-1;font-size:.7rem;color:var(--muted);font-family:var(--mono);word-break:break-all}
+.item .acts{grid-column:1/-1;display:flex;gap:6px;margin-top:5px}
+.item .acts button{font-size:.78rem;padding:6px 10px;border-radius:7px}
+.item.nopart{border-left:3px solid var(--warn)}
+.item.dup{border-left:3px solid var(--bad);background:#1d1619}
+.dupbox{background:var(--bad-dim);border:1px solid var(--bad);border-radius:10px;padding:11px 12px;margin-bottom:9px}
+.dupbox h3{margin:0 0 7px;font-size:.8rem;color:var(--bad)}
+.dupbox code{font-family:var(--mono);font-size:.8rem;color:var(--fg);background:rgba(0,0,0,.3);padding:2px 6px;border-radius:4px;display:inline-block;margin:2px 3px 2px 0}
+.empty{text-align:center;color:var(--muted);font-size:.9rem;padding:30px 10px;border:1px dashed var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th{text-align:left;font-size:.64rem;letter-spacing:.08em;color:var(--muted);font-weight:600;padding:6px 7px;border-bottom:1px solid var(--line)}
+td{padding:8px 7px;border-bottom:1px solid var(--line);font-family:var(--mono);font-variant-numeric:tabular-nums}
+td:first-child{font-weight:700;word-break:break-all}
+td.n{text-align:right;white-space:nowrap}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:9px}
+.card h2{font-size:.68rem;letter-spacing:.09em;color:var(--muted);margin:0 0 9px;font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.three{display:grid;grid-template-columns:1fr 84px 84px;gap:8px}
+.rowbtn{display:grid;gap:8px;margin-top:9px}
+.help{font-size:.78rem;color:var(--muted);line-height:1.6;margin:9px 0 0}
+.help code{font-family:var(--mono);background:var(--panel2);padding:1px 5px;border-radius:4px}
+.danger{background:var(--bad-dim);border-color:var(--bad);color:var(--bad)}
+
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));
+  background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:.9rem;
+  max-width:88vw;text-align:center;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+#toast.go{border-color:var(--go);color:var(--go)}
+#toast.warn{border-color:var(--warn);color:var(--warn)}
+#toast.bad{border-color:var(--bad);color:var(--bad)}
+.note{background:var(--warn-dim);border:1px solid var(--warn);color:var(--warn);border-radius:10px;padding:11px 12px;font-size:.85rem;margin-bottom:9px}
+</style>
+</head>
+<body>
+
+<header class="pad">
+  <div class="top">
+    <h1>재고 실사 스캔</h1>
+    <span class="pill" id="pill-s">저장됨</span>
+    <span class="pill n" id="pill-n">0건</span>
+  </div>
+  <div class="ctx">
+    <div><label class="lab" for="f-round">차수</label><input id="f-round" autocomplete="off"></div>
+    <div><label class="lab" for="f-loc">구역</label><input id="f-loc" placeholder="예: A열" autocomplete="off"></div>
+    <div><label class="lab" for="f-who">작업자</label><input id="f-who" placeholder="이름" autocomplete="off"></div>
+  </div>
+</header>
+
+<main class="pad">
+  <div class="view" id="view">
+    <video id="vid" playsinline muted autoplay></video>
+    <div class="guide"></div>
+    <div class="flash g" id="fg"></div>
+    <div class="flash b" id="fb"></div>
+    <div class="msg" id="viewmsg">아래 <b style="color:#eef2f7">&nbsp;스캔 시작&nbsp;</b> 을 누르세요</div>
+  </div>
+
+  <div class="bar">
+    <button class="go-btn" id="btn-go">스캔 시작</button>
+    <button class="sub" id="btn-undo">되돌리기</button>
+    <button class="sub" id="btn-photo">사진</button>
+  </div>
+
+  <div id="ask" hidden></div>
+  <div id="help" hidden></div>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-list" aria-selected="true">목록</button>
+    <button role="tab" id="t-sum" aria-selected="false">품번별 집계</button>
+    <button role="tab" id="t-set" aria-selected="false">설정 · 내보내기</button>
+  </div>
+
+  <div class="panes">
+    <div id="p-list"></div>
+    <div id="p-sum" hidden></div>
+    <div id="p-set" hidden>
+      <div class="card">
+        <h2>스캔 방식</h2>
+        <div class="two">
+          <div><label class="lab" for="s-dup">같은 바코드 무시 (초)</label><input id="s-dup" inputmode="numeric"></div>
+          <div><label class="lab" for="s-beep">소리</label>
+            <select id="s-beep"><option value="1">켬</option><option value="0">끔 (진동만)</option></select></div>
+        </div>
+        <p class="help">로트번호만 모읍니다. 비추면 멈추지 않고 바로 쌓입니다.
+        품번과 수량은 사무실에서 로트번호로 MES와 맞춰 붙입니다.</p>
+      </div>
+
+      <div class="card">
+        <h2>로트번호 바코드만 받기</h2>
+        <label class="lab" for="s-shape">이 형태가 아닌 바코드는 넘김 (비우면 전부 받음)</label>
+        <input id="s-shape" autocomplete="off" spellcheck="false">
+        <p class="help">이동표 한 장에 공정 바코드가 여러 개 있어, 위쪽 로트번호가 아닌 것을 읽지 않게 막습니다.
+        기본값은 <code>260811-001-020</code> 같은 로트번호만 받습니다.
+        넘긴 바코드는 화면 아래에 잠깐 보여 줍니다. 로트번호가 자꾸 넘어가면 이 칸을 비우고 실제로 무엇이 읽히는지 확인하세요.</p>
+      </div>
+
+      <div class="card">
+        <h2>사무실로 옮기기</h2>
+        <div class="rowbtn">
+          <button id="b-csv">CSV 파일로 내려받기</button>
+          <button id="b-tsv">엑셀에 붙여넣게 복사</button>
+        </div>
+        <p class="help">CSV는 폰 <b>다운로드</b> 폴더에 저장됩니다. 메일이나 메신저로 PC에 보내면 됩니다.
+        붙여넣기 복사는 폰에서 PC로 바로 보낼 수 있을 때 씁니다.</p>
+      </div>
+
+      <div class="card">
+        <h2>기록 지우기</h2>
+        <div class="rowbtn"><button class="danger" id="b-clear">이 차수 기록 모두 지우기</button></div>
+        <p class="help">지우기 전에 반드시 CSV로 먼저 내보내세요. 되돌릴 수 없습니다.
+        차수를 새로 적으면 예전 기록은 그대로 남고 새 실사가 시작됩니다.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<input type="file" id="in-photo" accept="image/*" capture="environment" hidden>
+<a id="dl" hidden></a>
+<div id="toast"></div>
+
+<script src="zxing.js"></script>
+<script>
+"use strict";
+(function(){
+var $ = function(id){ return document.getElementById(id); };
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function 오늘(){ var d=new Date(), p=function(n){return String(n).padStart(2,"0");};
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
+function 시각(){ var d=new Date(), p=function(n){return String(n).padStart(2,"0");};
+  return 오늘()+" "+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds()); }
+
+var KS="실사설정_v1", KR="실사기록_v1";
+/* 바코드에는 로트번호만 찍힌다. 품번은 로트번호 안에 들어 있을 때만 뽑아낼 수 있고,
+   그렇지 않으면 비워 두고 나중에 MES 에서 붙인다. 수량도 MES 쪽을 쓰므로 기본은 받지 않는다. */
+/* 로트형태: 이동표 한 장에 공정 바코드가 여러 개 있어서, 위쪽 로트번호 바코드가 아닌 것을
+   읽어 버리는 사고를 막는다. 260811-001-020 꼴만 받는다. 비우면 전부 받는다. */
+var 설정 = { 차수:오늘()+" 실사", 구역:"", 작업자:"", 중복무시초:4, 소리:true,
+             로트형태:"^\\d{6}-?\\d{3}-?\\d{3}$" };
+var 기록 = [];
+var 탭 = "list";
+var 스트림=null, 돌고있음=false, 멈춤=false, 해독기=null, zx=null, zxCtl=null;
+var 마지막원문="", 마지막때=0, 대기=null, 잠김=false, wake=null;
+
+function 읽기(k,d){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
+function 쓰기(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ return false; } }
+function 설정저장(){ 쓰기(KS, 설정); }
+function 기록저장(){
+  var ok = 쓰기(KR, 기록);
+  $("pill-s").textContent = ok ? "저장됨" : "저장 실패";
+  $("pill-s").style.color = ok ? "" : "var(--bad)";
+  if(!ok) 알림("폰 저장공간이 꽉 찼습니다. CSV로 내보내고 지우세요.", "bad");
+}
+
+/* ---- 소리 ---- */
+var ac=null;
+function 삑(좋음){
+  if(설정.소리){
+    try{
+      ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+      if(ac.state==="suspended") ac.resume();
+      var o=ac.createOscillator(), g=ac.createGain();
+      o.connect(g); g.connect(ac.destination); o.type="square";
+      o.frequency.value = 좋음?1760:300;
+      g.gain.setValueAtTime(0.0001, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.25, ac.currentTime+0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime+(좋음?0.13:0.3));
+      o.start(); o.stop(ac.currentTime+(좋음?0.14:0.32));
+    }catch(e){}
+  }
+  try{ if(navigator.vibrate) navigator.vibrate(좋음?45:[60,50,60]); }catch(e){}
+  var f = $(좋음?"fg":"fb");
+  f.classList.remove("on"); void f.offsetWidth; f.classList.add("on");
+}
+function 알림(글,종류){
+  var t=$("toast"); t.textContent=글; t.className="show "+(종류||"");
+  clearTimeout(t._h); t._h=setTimeout(function(){ t.className=(종류||""); },2200);
+}
+
+/* ---- 품번 뽑기 ---- */
+/* ---- 기록 ---- */
+function 차수것(){ return 기록.filter(function(r){ return r.차수===설정.차수; }); }
+function 담기(원문, 형식){
+  // 품번은 로트번호 안에 들어 있지 않다. 비워 두고 사무실에서 MES 로 붙인다.
+  var r = {
+    id: Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+    차수: 설정.차수, 시각: 시각(), 구역: 설정.구역, 작업자: 설정.작업자,
+    품번: "", 원문: 원문, 형식: 형식||"", 비고: ""
+  };
+  기록.push(r); 기록저장(); 그리기();
+  return r;
+}
+
+/* ---- 화면 ---- */
+function 그리기(){
+  var rs = 차수것();
+  $("pill-n").textContent = rs.length+"건";
+  $("p-list").hidden = 탭!=="list"; $("p-sum").hidden = 탭!=="sum"; $("p-set").hidden = 탭!=="set";
+  $("t-list").setAttribute("aria-selected", 탭==="list");
+  $("t-sum").setAttribute("aria-selected", 탭==="sum");
+  $("t-set").setAttribute("aria-selected", 탭==="set");
+  if(탭==="list") 목록그리기(rs);
+  else if(탭==="sum") 집계그리기(rs);
+}
+function 목록그리기(rs){
+  if(!rs.length){ $("p-list").innerHTML='<div class="empty">아직 읽은 이동표가 없습니다.</div>'; return; }
+  var 셈 = {};
+  rs.forEach(function(r){ 셈[r.원문] = (셈[r.원문]||0)+1; });
+  var 뒤 = rs.slice().reverse().slice(0,200);
+  $("p-list").innerHTML = 뒤.map(function(r){
+    var 겹 = 셈[r.원문] > 1;
+    var 꼬리 = [r.시각.slice(11,16)];
+    if(r.구역) 꼬리.push(r.구역);
+    if(r.품번) 꼬리.push("품번 "+r.품번);
+    if(r.비고) 꼬리.push(r.비고);
+    return '<div class="item'+(겹?" dup":"")+'" data-id="'+esc(r.id)+'">'+
+      '<div class="p">'+esc(r.원문)+'</div>'+
+      '<div class="q">'+(겹?'<span style="color:var(--bad)">중복 '+셈[r.원문]+'</span>':'')+'</div>'+
+      '<div class="m">'+esc(꼬리.join(" · "))+'</div>'+
+      '<div class="acts"><button data-act="edit">수정</button><button data-act="del">삭제</button></div>'+
+    '</div>';
+  }).join("") + (rs.length>200 ? '<p class="help">최근 200건만 보입니다. 전체는 CSV로 내보내세요.</p>' : "");
+}
+function 집계그리기(rs){
+  if(!rs.length){ $("p-sum").innerHTML='<div class="empty">집계할 기록이 없습니다.</div>'; return; }
+  var 글 = "";
+
+  // 1) 같은 로트를 두 번 찍은 것. 실사에서 가장 흔한 실수라 맨 위에 띄운다.
+  var 셈 = {};
+  rs.forEach(function(r){ 셈[r.원문] = (셈[r.원문]||0)+1; });
+  var 겹친것 = Object.keys(셈).filter(function(k){ return 셈[k] > 1; }).sort();
+  if(겹친것.length){
+    글 += '<div class="dupbox"><h3>같은 로트를 두 번 이상 찍었습니다 — '+겹친것.length+'종</h3>'+
+      겹친것.map(function(k){ return '<code>'+esc(k)+' ×'+셈[k]+'</code>'; }).join("")+
+      '<p class="help" style="color:var(--fg)">목록에서 붉은 줄을 찾아 지우세요. 같은 상자를 두 번 센 것일 수 있습니다.</p></div>';
+  }
+
+  글 += '<div class="card"><h2>합계</h2><table><tbody>'+
+    '<tr><td>읽은 건수</td><td class="n">'+rs.length+'</td></tr>'+
+    '<tr><td>서로 다른 로트</td><td class="n">'+Object.keys(셈).length+'</td></tr>'+
+    (겹친것.length?'<tr><td style="color:var(--bad)">중복으로 더 찍힌 건수</td><td class="n" style="color:var(--bad)">'+(rs.length-Object.keys(셈).length)+'</td></tr>':'')+
+    '</tbody></table></div>';
+
+  // 2) 구역별
+  var 구 = {};
+  rs.forEach(function(r){ var k = r.구역 || "(구역 없음)"; 구[k] = (구[k]||0)+1; });
+  var 구키 = Object.keys(구).sort();
+  글 += '<div class="card"><h2>구역별</h2><table><thead><tr><th>구역</th><th style="text-align:right">건수</th></tr></thead><tbody>'+
+    구키.map(function(k){ return '<tr><td>'+esc(k)+'</td><td class="n">'+구[k]+'</td></tr>'; }).join("")+
+    '</tbody></table></div>';
+
+  // 3) 품번은 알아낸 것이 있을 때만
+  var 품 = {};
+  rs.forEach(function(r){ if(r.품번) 품[r.품번] = (품[r.품번]||0)+1; });
+  var 품키 = Object.keys(품).sort();
+  if(품키.length){
+    글 += '<div class="card"><h2>품번별</h2><table><thead><tr><th>품번</th><th style="text-align:right">건수</th></tr></thead><tbody>'+
+      품키.map(function(k){ return '<tr><td>'+esc(k)+'</td><td class="n">'+품[k]+'</td></tr>'; }).join("")+
+      '</tbody></table><p class="help">품번을 못 알아낸 건 '+(rs.length - 품키.reduce(function(a,k){return a+품[k];},0))+'건입니다.</p></div>';
+  } else {
+    글 += '<p class="help">품번은 바코드에 들어 있지 않아 비어 있습니다. 사무실에서 로트번호로 MES와 맞춰 붙이게 됩니다.</p>';
+  }
+  $("p-sum").innerHTML = 글;
+}
+
+/* ---- 읽었을 때 ---- */
+function 받았다(원문, 형식){
+  if(!원문) return;
+  var 지금 = Date.now();
+  if(원문===마지막원문 && (지금-마지막때) < (설정.중복무시초*1000)) return;
+  마지막원문=원문; 마지막때=지금;
+
+  // 로트번호 바코드가 아니면 조용히 넘긴다. 무엇을 읽었는지는 보여 줘서 설정을 고칠 수 있게 한다.
+  if(설정.로트형태){
+    var 맞나 = true;
+    try{ 맞나 = new RegExp(설정.로트형태).test(원문); }catch(e){ 맞나 = true; }
+    if(!맞나){ 알림("로트번호가 아니라 넘김: "+원문, "warn"); return; }
+  }
+
+  삑(true);
+  담기(원문, 형식);
+  var 겹침 = 차수것().filter(function(x){ return x.원문===원문; }).length;
+  if(겹침 > 1){ 삑(false); 알림("이미 찍은 로트입니다 ("+겹침+"번째): "+원문, "warn"); }
+  else 알림("읽음: "+원문, "go");
+}
+function 닫기(){ $("ask").hidden=true; $("ask").innerHTML=""; 대기=null; 잠김=false; }
+
+/* ---- 카메라 ---- */
+async function 해독기준비(){
+  if(해독기!==null) return 해독기;
+  해독기=false;
+  try{
+    if("BarcodeDetector" in window){
+      var f = await window.BarcodeDetector.getSupportedFormats();
+      if(f && f.length) 해독기 = new window.BarcodeDetector({formats:f});
+    }
+  }catch(e){ 해독기=false; }
+  return 해독기;
+}
+function zx준비(){
+  if(zx) return zx;
+  try{
+    if(typeof ZXing==="undefined" || !ZXing.BrowserMultiFormatReader) return null;
+    var h=new Map();
+    if(ZXing.DecodeHintType) h.set(ZXing.DecodeHintType.TRY_HARDER,true);
+    zx = new ZXing.BrowserMultiFormatReader(h);
+  }catch(e){ zx=null; }
+  return zx;
+}
+async function 시작(){
+  if(돌고있음) return;
+  if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    도움말(); 알림("이 주소에서는 카메라를 열 수 없습니다.","bad"); return;
+  }
+  try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==="suspended") ac.resume(); }catch(e){}
+  $("viewmsg").textContent="카메라를 켜는 중…";
+  try{
+    스트림 = await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode:{ideal:"environment"}, width:{ideal:1280}, height:{ideal:720} }, audio:false });
+  }catch(e){
+    $("viewmsg").textContent="카메라를 열지 못했습니다.";
+    알림("카메라 권한을 허용해 주세요.","bad"); 도움말(); return;
+  }
+  var v=$("vid"); v.srcObject=스트림;
+  try{ await v.play(); }catch(e){}
+  $("view").classList.add("live");
+  돌고있음=true; 멈춤=false;
+  $("btn-go").textContent="스캔 멈춤"; $("btn-go").className="stop-btn";
+  try{ if(navigator.wakeLock) wake = await navigator.wakeLock.request("screen"); }catch(e){}
+
+  var det = await 해독기준비();
+  if(det) 돌기(det);
+  else{
+    var r = zx준비();
+    if(!r){ 알림("바코드 해독기를 불러오지 못했습니다.","bad"); 멈추기(); return; }
+    try{ zxCtl = await r.decodeFromVideoElement(v, function(결과){ if(결과 && !잠김) 받았다(결과.getText(),""); }); }
+    catch(e){ 알림("카메라 해독을 시작하지 못했습니다.","bad"); 멈추기(); }
+  }
+}
+async function 돌기(det){
+  var v=$("vid");
+  while(돌고있음 && !멈춤){
+    if(!잠김 && v.readyState>=2){
+      try{ var c = await det.detect(v); if(c && c.length) 받았다(c[0].rawValue, c[0].format||""); }catch(e){}
+    }
+    await new Promise(function(r){ setTimeout(r,110); });
+  }
+}
+function 멈추기(){
+  멈춤=true; 돌고있음=false;
+  try{ if(zxCtl && zxCtl.stop) zxCtl.stop(); }catch(e){} zxCtl=null;
+  try{ if(zx && zx.reset) zx.reset(); }catch(e){}
+  try{ if(스트림) 스트림.getTracks().forEach(function(t){t.stop();}); }catch(e){} 스트림=null;
+  try{ $("vid").srcObject=null; }catch(e){}
+  $("view").classList.remove("live");
+  $("viewmsg").innerHTML='아래 <b style="color:#eef2f7">&nbsp;스캔 시작&nbsp;</b> 을 누르세요';
+  $("btn-go").textContent="스캔 시작"; $("btn-go").className="go-btn";
+  try{ if(wake) wake.release(); }catch(e){} wake=null;
+  닫기();
+}
+function 도움말(){
+  var h=$("help"); if(!h.hidden) return; h.hidden=false;
+  h.innerHTML = '<div class="note">카메라가 안 열립니다. 주소가 <code>https://</code> 로 시작하는지 확인하세요. '+
+    '권한을 한 번 거절했다면 주소창 왼쪽 자물쇠 → 권한 → 카메라를 허용으로 바꾸면 됩니다. '+
+    '그래도 안 되면 <b>사진</b> 단추로 한 장씩 찍어도 기록은 똑같이 쌓입니다.</div>';
+}
+
+/* ---- 사진 ---- */
+async function 사진해독(file){
+  var bmp=null;
+  try{ bmp = await createImageBitmap(file); }catch(e){}
+  var det = await 해독기준비();
+  if(det && bmp){
+    try{ var c = await det.detect(bmp); if(c && c.length) return {원문:c[0].rawValue, 형식:c[0].format||""}; }catch(e){}
+  }
+  var r = zx준비();
+  if(r){
+    var u=null;
+    try{ u=URL.createObjectURL(file); var res = await r.decodeFromImageUrl(u); if(res) return {원문:res.getText(),형식:""}; }
+    catch(e){}
+    finally{ if(u) URL.revokeObjectURL(u); }
+  }
+  return null;
+}
+
+/* ---- 내보내기 ---- */
+function 표(){
+  var rs = 차수것();
+  return {
+    머리: ["차수","스캔시각","구역","로트번호","품번","작업자","비고"],
+    몸: rs.map(function(r){ return [r.차수,r.시각,r.구역,r.원문,r.품번,r.작업자,r.비고]; })
+  };
+}
+function csv(){
+  var t=표(), q=function(v){ v=String(v==null?"":v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+  return "﻿"+[t.머리].concat(t.몸).map(function(r){ return r.map(q).join(","); }).join("\r\n");
+}
+function tsv(){
+  var t=표(), q=function(v){ return String(v==null?"":v).replace(/[\t\r\n]/g," "); };
+  return [t.머리].concat(t.몸).map(function(r){ return r.map(q).join("\t"); }).join("\n");
+}
+
+/* ---- 이벤트 ---- */
+$("btn-go").onclick = function(){ if(돌고있음) 멈추기(); else 시작(); };
+$("btn-photo").onclick = function(){ $("in-photo").click(); };
+$("in-photo").onchange = async function(e){
+  var f = e.target.files && e.target.files[0]; e.target.value="";
+  if(!f) return;
+  알림("사진을 읽는 중…");
+  var hit = await 사진해독(f);
+  if(!hit){ 삑(false); 알림("바코드를 읽지 못했습니다. 더 가까이 찍어 보세요.","bad"); return; }
+  마지막원문=""; 받았다(hit.원문, hit.형식);
+};
+$("btn-undo").onclick = function(){
+  var rs = 차수것();
+  if(!rs.length){ 알림("되돌릴 기록이 없습니다.","warn"); return; }
+  var last = rs[rs.length-1];
+  기록 = 기록.filter(function(r){ return r.id!==last.id; });
+  마지막원문="";
+  기록저장(); 그리기();
+  알림("지웠습니다: "+(last.품번||last.원문),"warn");
+};
+
+$("p-list").addEventListener("click", function(e){
+  var b = e.target.closest ? e.target.closest("button[data-act]") : null;
+  if(!b) return;
+  var box = b.closest(".item"); var id = box.getAttribute("data-id");
+  var r = 기록.filter(function(x){ return x.id===id; })[0]; if(!r) return;
+  if(b.getAttribute("data-act")==="del"){
+    if(b.dataset.armed==="1"){ 기록=기록.filter(function(x){return x.id!==id;}); 기록저장(); 그리기(); return; }
+    b.dataset.armed="1"; b.textContent="정말?"; b.className="danger";
+    setTimeout(function(){ if(b.isConnected){ b.dataset.armed=""; b.textContent="삭제"; b.className=""; } },3000);
+    return;
+  }
+  box.innerHTML =
+    '<div style="grid-column:1/-1">'+
+    '<label class="lab" for="e-p">로트번호</label>'+
+    '<input id="e-p" value="'+esc(r.원문)+'" aria-label="로트번호" autocomplete="off">'+
+    '<input id="e-m" style="margin-top:7px" value="'+esc(r.비고||"")+'" placeholder="비고" aria-label="비고" autocomplete="off"></div>'+
+    '<div class="acts"><button id="e-ok">확인</button><button id="e-no">취소</button></div>';
+  box.querySelector("#e-ok").onclick = function(){
+    var 새 = box.querySelector("#e-p").value.trim();
+    if(새) r.원문 = 새;                       // 잘못 읽힌 로트번호를 손으로 고칠 수 있게
+    r.비고 = box.querySelector("#e-m").value.trim();
+    기록저장(); 그리기();
+  };
+  box.querySelector("#e-no").onclick = 그리기;
+  box.querySelector("#e-p").focus();
+});
+
+$("t-list").onclick=function(){ 탭="list"; 그리기(); };
+$("t-sum").onclick=function(){ 탭="sum"; 그리기(); };
+$("t-set").onclick=function(){ 탭="set"; 그리기(); };
+
+$("f-round").oninput=function(e){ 설정.차수 = e.target.value || 오늘()+" 실사"; 설정저장(); 그리기(); };
+$("f-loc").oninput=function(e){ 설정.구역=e.target.value; 설정저장(); };
+$("f-who").oninput=function(e){ 설정.작업자=e.target.value; 설정저장(); };
+
+function 설정읽어들이기(){
+  설정.중복무시초 = Math.max(0, parseInt($("s-dup").value,10)||0);
+  설정.소리 = $("s-beep").value==="1";
+  설정.로트형태 = $("s-shape").value.trim();
+  설정저장();
+}
+["s-dup","s-beep","s-shape"].forEach(function(id){
+  $(id).addEventListener("input", 설정읽어들이기);
+  $(id).addEventListener("change", 설정읽어들이기);
+});
+
+$("b-csv").onclick = function(){
+  if(!차수것().length){ 알림("내보낼 기록이 없습니다.","warn"); return; }
+  var blob = new Blob([csv()], {type:"text/csv;charset=utf-8"});
+  var a = $("dl");
+  a.href = URL.createObjectURL(blob);
+  a.download = "재고실사_"+설정.차수.replace(/[^\w가-힣.-]+/g,"_")+".csv";
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  알림("다운로드 폴더에 저장했습니다.","go");
+};
+$("b-tsv").onclick = async function(){
+  if(!차수것().length){ 알림("복사할 기록이 없습니다.","warn"); return; }
+  try{ await navigator.clipboard.writeText(tsv()); 알림("복사했습니다. 엑셀에 붙여넣으세요.","go"); }
+  catch(e){ 알림("복사가 막혀 있습니다. CSV로 내려받으세요.","warn"); }
+};
+$("b-clear").onclick = function(){
+  var n = 차수것().length;
+  if(!n){ 알림("지울 기록이 없습니다.","warn"); return; }
+  if(!confirm("["+설정.차수+"] 기록 "+n+"건을 모두 지웁니다.\n되돌릴 수 없습니다. CSV로 먼저 내보내셨나요?")) return;
+  기록 = 기록.filter(function(r){ return r.차수!==설정.차수; });
+  기록저장(); 그리기(); 알림(n+"건을 지웠습니다.","warn");
+};
+
+document.addEventListener("visibilitychange", function(){
+  if(document.visibilityState==="hidden" && 돌고있음) 멈추기();
+});
+window.addEventListener("beforeunload", function(){
+  try{ if(스트림) 스트림.getTracks().forEach(function(t){t.stop();}); }catch(e){}
+});
+
+/* ---- 시작 ---- */
+설정 = Object.assign(설정, 읽기(KS,{}));
+기록 = 읽기(KR,[]);
+$("f-round").value=설정.차수; $("f-loc").value=설정.구역||""; $("f-who").value=설정.작업자||"";
+$("s-dup").value = 설정.중복무시초;
+$("s-beep").value = 설정.소리?"1":"0";
+$("s-shape").value = 설정.로트형태||"";
+그리기();
+if(!window.isSecureContext) 도움말();
+})();
+</script>
+</body>
+</html>
