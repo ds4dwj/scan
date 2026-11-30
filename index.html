@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex,nofollow">
 <title>재고 실사 스캔</title>
 <style>
-/* 창고에서 들고 쓰는 뷰파인더 화면. 밝은 곳에서도 보이게 대비를 세게. */
+/* 창고에서 들고 쓰는 뷰파인더. 밝은 곳에서도 보이게 대비를 세게 준다. */
 :root{
   --bg:#0e1116; --panel:#171c24; --panel2:#212834; --line:#2e3744;
   --fg:#eef2f7; --muted:#97a3b4;
@@ -39,10 +39,22 @@ input,select{font-family:inherit;font-size:16px;color:var(--fg);background:var(-
 input:focus,select:focus{outline:2px solid var(--key);outline-offset:1px}
 
 main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-.view{position:relative;background:#000;aspect-ratio:4/3;max-height:42vh;overflow:hidden;flex:0 0 auto}
+
+/* 뷰파인더 */
+.view{position:relative;background:#000;aspect-ratio:4/3;max-height:40vh;overflow:hidden;flex:0 0 auto}
 .view video{width:100%;height:100%;object-fit:cover;display:block}
-.view .guide{position:absolute;inset:20% 8%;border:2px solid rgba(255,255,255,.45);border-radius:12px;pointer-events:none}
-.view .guide::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:var(--go);opacity:.8}
+/* 가로로 넓고 낮은 띠 — 로트번호 한 줄과 1D 바코드 모두 여기에 맞춘다 */
+.band{position:absolute;left:6%;right:6%;top:36%;height:26%;border:2px solid rgba(255,255,255,.55);
+  border-radius:8px;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.28)}
+.band::after{content:"이 칸에 로트번호를 맞추세요";position:absolute;left:0;right:0;bottom:-22px;
+  text-align:center;font-size:.7rem;color:rgba(255,255,255,.75)}
+.cam-btns{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.cam-btns button{width:44px;height:44px;padding:0;font-size:1.1rem;border-radius:10px;
+  background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);color:#fff}
+.cam-btns button.on{background:var(--warn);color:#201603;border-color:transparent}
+.zoomwrap{position:absolute;left:10px;right:62px;bottom:8px;display:flex;align-items:center;gap:8px}
+.zoomwrap input[type=range]{width:100%;background:transparent;border:none;padding:0}
+.zoomwrap span{font-size:.7rem;color:rgba(255,255,255,.8);font-family:var(--mono);white-space:nowrap}
 .view .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
   padding:20px;color:var(--muted);font-size:.92rem;background:#000}
 .view.live .msg{display:none}
@@ -60,13 +72,6 @@ button:focus-visible{outline:2px solid var(--key);outline-offset:2px}
 .stop-btn{flex:1;background:var(--bad-dim);border-color:var(--bad);color:var(--bad);font-weight:700}
 .sub{flex:0 0 auto;font-size:.86rem;padding:13px 11px}
 
-#ask{background:var(--panel);border:2px solid var(--go);border-radius:12px;padding:12px;margin-bottom:9px}
-#ask .raw{font-family:var(--mono);font-size:.76rem;color:var(--muted);word-break:break-all}
-#ask .part{font-family:var(--mono);font-size:1.28rem;font-weight:700;word-break:break-all;margin:2px 0 8px}
-#ask .grid{display:grid;grid-template-columns:1fr 118px;gap:8px;align-items:end}
-#ask .btns{display:grid;grid-template-columns:1fr 96px;gap:8px;margin-top:10px}
-#ask .save{background:var(--go);border-color:transparent;color:#07140c;font-weight:700}
-
 .tabs{display:flex;gap:4px;background:var(--panel2);padding:4px;border-radius:10px;margin-bottom:8px;flex:0 0 auto}
 .tabs button{flex:1;background:transparent;border:none;padding:8px 4px;font-size:.88rem;color:var(--muted);border-radius:7px}
 .tabs button[aria-selected="true"]{background:var(--panel);color:var(--fg);font-weight:700}
@@ -74,16 +79,12 @@ button:focus-visible{outline:2px solid var(--key);outline-offset:2px}
 .panes{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:20px;-webkit-overflow-scrolling:touch}
 .item{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:9px 11px;margin-bottom:6px;
   display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:center}
-.item .p{font-family:var(--mono);font-weight:700;font-size:.97rem;word-break:break-all}
-.item .q{font-family:var(--mono);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.item .p{font-family:var(--mono);font-weight:700;font-size:1rem;word-break:break-all}
+.item .q{font-family:var(--mono);font-weight:700;white-space:nowrap}
 .item .m{grid-column:1/-1;font-size:.7rem;color:var(--muted);font-family:var(--mono);word-break:break-all}
 .item .acts{grid-column:1/-1;display:flex;gap:6px;margin-top:5px}
 .item .acts button{font-size:.78rem;padding:6px 10px;border-radius:7px}
-.item.nopart{border-left:3px solid var(--warn)}
 .item.dup{border-left:3px solid var(--bad);background:#1d1619}
-.dupbox{background:var(--bad-dim);border:1px solid var(--bad);border-radius:10px;padding:11px 12px;margin-bottom:9px}
-.dupbox h3{margin:0 0 7px;font-size:.8rem;color:var(--bad)}
-.dupbox code{font-family:var(--mono);font-size:.8rem;color:var(--fg);background:rgba(0,0,0,.3);padding:2px 6px;border-radius:4px;display:inline-block;margin:2px 3px 2px 0}
 .empty{text-align:center;color:var(--muted);font-size:.9rem;padding:30px 10px;border:1px dashed var(--line);border-radius:10px}
 table{width:100%;border-collapse:collapse;font-size:.9rem}
 th{text-align:left;font-size:.64rem;letter-spacing:.08em;color:var(--muted);font-weight:600;padding:6px 7px;border-bottom:1px solid var(--line)}
@@ -93,11 +94,14 @@ td.n{text-align:right;white-space:nowrap}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:9px}
 .card h2{font-size:.68rem;letter-spacing:.09em;color:var(--muted);margin:0 0 9px;font-weight:600}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.three{display:grid;grid-template-columns:1fr 84px 84px;gap:8px}
 .rowbtn{display:grid;gap:8px;margin-top:9px}
 .help{font-size:.78rem;color:var(--muted);line-height:1.6;margin:9px 0 0}
 .help code{font-family:var(--mono);background:var(--panel2);padding:1px 5px;border-radius:4px}
 .danger{background:var(--bad-dim);border-color:var(--bad);color:var(--bad)}
+.dupbox{background:var(--bad-dim);border:1px solid var(--bad);border-radius:10px;padding:11px 12px;margin-bottom:9px}
+.dupbox h3{margin:0 0 7px;font-size:.8rem;color:var(--bad)}
+.dupbox code{font-family:var(--mono);font-size:.8rem;color:var(--fg);background:rgba(0,0,0,.3);padding:2px 6px;border-radius:4px;display:inline-block;margin:2px 3px 2px 0}
+.miss{font-family:var(--mono);font-size:.78rem;color:var(--warn);word-break:break-all;margin:3px 0}
 
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));
   background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:.9rem;
@@ -127,7 +131,13 @@ td.n{text-align:right;white-space:nowrap}
 <main class="pad">
   <div class="view" id="view">
     <video id="vid" playsinline muted autoplay></video>
-    <div class="guide"></div>
+    <div class="band"></div>
+    <div class="cam-btns">
+      <button id="b-torch" hidden title="손전등">손전등</button>
+    </div>
+    <div class="zoomwrap" id="zoomwrap" hidden>
+      <span>확대</span><input type="range" id="b-zoom" min="1" max="5" step="0.1" value="1">
+    </div>
     <div class="flash g" id="fg"></div>
     <div class="flash b" id="fb"></div>
     <div class="msg" id="viewmsg">아래 <b style="color:#eef2f7">&nbsp;스캔 시작&nbsp;</b> 을 누르세요</div>
@@ -139,12 +149,11 @@ td.n{text-align:right;white-space:nowrap}
     <button class="sub" id="btn-photo">사진</button>
   </div>
 
-  <div id="ask" hidden></div>
   <div id="help" hidden></div>
 
   <div class="tabs" role="tablist">
     <button role="tab" id="t-list" aria-selected="true">목록</button>
-    <button role="tab" id="t-sum" aria-selected="false">품번별 집계</button>
+    <button role="tab" id="t-sum" aria-selected="false">집계</button>
     <button role="tab" id="t-set" aria-selected="false">설정 · 내보내기</button>
   </div>
 
@@ -153,23 +162,33 @@ td.n{text-align:right;white-space:nowrap}
     <div id="p-sum" hidden></div>
     <div id="p-set" hidden>
       <div class="card">
-        <h2>스캔 방식</h2>
-        <div class="two">
-          <div><label class="lab" for="s-dup">같은 바코드 무시 (초)</label><input id="s-dup" inputmode="numeric"></div>
+        <h2>읽는 방법</h2>
+        <select id="s-how">
+          <option value="둘다">바코드와 글자를 같이 본다 (권장)</option>
+          <option value="글자">로트번호 글자만 읽는다</option>
+          <option value="바코드">바코드만 읽는다</option>
+        </select>
+        <p class="help">바코드가 비닐에 가려 잘 안 읽히면 <b>글자</b>가 더 잘 됩니다.
+        글자 읽기는 처음 한 번 준비 파일을 내려받습니다(몇 초). 그다음부터는 바로 시작됩니다.</p>
+        <div class="two" style="margin-top:9px">
+          <div><label class="lab" for="s-dup">같은 번호 무시 (초)</label><input id="s-dup" inputmode="numeric"></div>
           <div><label class="lab" for="s-beep">소리</label>
             <select id="s-beep"><option value="1">켬</option><option value="0">끔 (진동만)</option></select></div>
         </div>
-        <p class="help">로트번호만 모읍니다. 비추면 멈추지 않고 바로 쌓입니다.
-        품번과 수량은 사무실에서 로트번호로 MES와 맞춰 붙입니다.</p>
       </div>
 
       <div class="card">
-        <h2>로트번호 바코드만 받기</h2>
-        <label class="lab" for="s-shape">이 형태가 아닌 바코드는 넘김 (비우면 전부 받음)</label>
+        <h2>로트번호 형태</h2>
+        <label class="lab" for="s-shape">이 형태가 아니면 넘김 (비우면 전부 받음)</label>
         <input id="s-shape" autocomplete="off" spellcheck="false">
-        <p class="help">이동표 한 장에 공정 바코드가 여러 개 있어, 위쪽 로트번호가 아닌 것을 읽지 않게 막습니다.
-        기본값은 <code>260811-001-020</code> 같은 로트번호만 받습니다.
-        넘긴 바코드는 화면 아래에 잠깐 보여 줍니다. 로트번호가 자꾸 넘어가면 이 칸을 비우고 실제로 무엇이 읽히는지 확인하세요.</p>
+        <p class="help">기본값은 <code>260811-001-020</code> 꼴만 받습니다.
+        이동표 한 장에 공정 바코드가 여러 개라 엉뚱한 것을 막기 위한 것입니다.
+        읽히는데 자꾸 넘어가면 이 칸을 비우고, 아래 기록에 뜨는 값을 알려주세요.</p>
+      </div>
+
+      <div class="card">
+        <h2>넘긴 값 (최근 10개)</h2>
+        <div id="missbox"><p class="help">아직 없습니다.</p></div>
       </div>
 
       <div class="card">
@@ -178,15 +197,13 @@ td.n{text-align:right;white-space:nowrap}
           <button id="b-csv">CSV 파일로 내려받기</button>
           <button id="b-tsv">엑셀에 붙여넣게 복사</button>
         </div>
-        <p class="help">CSV는 폰 <b>다운로드</b> 폴더에 저장됩니다. 메일이나 메신저로 PC에 보내면 됩니다.
-        붙여넣기 복사는 폰에서 PC로 바로 보낼 수 있을 때 씁니다.</p>
+        <p class="help">CSV는 폰 <b>다운로드</b> 폴더에 저장됩니다. 메일이나 메신저로 PC에 보내면 됩니다.</p>
       </div>
 
       <div class="card">
         <h2>기록 지우기</h2>
         <div class="rowbtn"><button class="danger" id="b-clear">이 차수 기록 모두 지우기</button></div>
-        <p class="help">지우기 전에 반드시 CSV로 먼저 내보내세요. 되돌릴 수 없습니다.
-        차수를 새로 적으면 예전 기록은 그대로 남고 새 실사가 시작됩니다.</p>
+        <p class="help">지우기 전에 반드시 CSV로 먼저 내보내세요. 되돌릴 수 없습니다.</p>
       </div>
     </div>
   </div>
@@ -197,6 +214,7 @@ td.n{text-align:right;white-space:nowrap}
 <div id="toast"></div>
 
 <script src="zxing.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script>
 "use strict";
 (function(){
@@ -208,19 +226,16 @@ function 오늘(){ var d=new Date(), p=function(n){return String(n).padStart(2,"
 function 시각(){ var d=new Date(), p=function(n){return String(n).padStart(2,"0");};
   return 오늘()+" "+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds()); }
 
-var KS="실사설정_v1", KR="실사기록_v1";
-/* 바코드에는 로트번호만 찍힌다. 품번은 로트번호 안에 들어 있을 때만 뽑아낼 수 있고,
-   그렇지 않으면 비워 두고 나중에 MES 에서 붙인다. 수량도 MES 쪽을 쓰므로 기본은 받지 않는다. */
-/* 로트형태: 이동표 한 장에 공정 바코드가 여러 개 있어서, 위쪽 로트번호 바코드가 아닌 것을
-   읽어 버리는 사고를 막는다. 260811-001-020 꼴만 받는다. 비우면 전부 받는다. */
+var KS="실사설정_v2", KR="실사기록_v1";
 var 설정 = { 차수:오늘()+" 실사", 구역:"", 작업자:"", 중복무시초:4, 소리:true,
-             로트형태:"^\\d{6}-?\\d{3}-?\\d{3}$" };
-var 기록 = [];
+             읽기:"둘다", 로트형태:"^\\d{6}-?\\d{3}-?\\d{3}$" };
+var 기록 = [], 넘긴것 = [];
 var 탭 = "list";
-var 스트림=null, 돌고있음=false, 멈춤=false, 해독기=null, zx=null, zxCtl=null;
-var 마지막원문="", 마지막때=0, 대기=null, 잠김=false, wake=null;
+var 스트림=null, 트랙=null, 돌고있음=false, 멈춤=false, 해독기=null, zx=null, zxCtl=null;
+var 마지막번호="", 마지막때=0, 잠김=false, wake=null;
+var ocr=null, ocr약속=null, ocr도는중=false;
 
-function 읽기(k,d){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
+function 읽기저장(k,d){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
 function 쓰기(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ return false; } }
 function 설정저장(){ 쓰기(KS, 설정); }
 function 기록저장(){
@@ -255,15 +270,29 @@ function 알림(글,종류){
   clearTimeout(t._h); t._h=setTimeout(function(){ t.className=(종류||""); },2200);
 }
 
-/* ---- 품번 뽑기 ---- */
+/* ---- 로트번호 다듬기 ----
+   바코드로 읽든 글자로 읽든 같은 모양이 되게 한다. 안 그러면 같은 상자가 두 건으로 남는다. */
+function 정규화(s){
+  if(!s) return "";
+  var t = String(s).trim().toUpperCase()
+    .replace(/[OQD]/g,"0").replace(/[IL|]/g,"1").replace(/S/g,"5").replace(/B/g,"8").replace(/Z/g,"2")
+    .replace(/[^\dA-Z-]/g,"");
+  var m = t.match(/(\d{6})-?(\d{3})-?(\d{3})/);
+  if(m) return m[1]+"-"+m[2]+"-"+m[3];
+  return String(s).trim();
+}
+function 형태맞나(s){
+  if(!설정.로트형태) return true;
+  try{ return new RegExp(설정.로트형태).test(s); }catch(e){ return true; }
+}
+
 /* ---- 기록 ---- */
 function 차수것(){ return 기록.filter(function(r){ return r.차수===설정.차수; }); }
-function 담기(원문, 형식){
-  // 품번은 로트번호 안에 들어 있지 않다. 비워 두고 사무실에서 MES 로 붙인다.
+function 담기(번호, 방법){
   var r = {
     id: Date.now().toString(36)+Math.random().toString(36).slice(2,6),
     차수: 설정.차수, 시각: 시각(), 구역: 설정.구역, 작업자: 설정.작업자,
-    품번: "", 원문: 원문, 형식: 형식||"", 비고: ""
+    품번: "", 원문: 번호, 방법: 방법||"", 비고: ""
   };
   기록.push(r); 기록저장(); 그리기();
   return r;
@@ -279,17 +308,18 @@ function 그리기(){
   $("t-set").setAttribute("aria-selected", 탭==="set");
   if(탭==="list") 목록그리기(rs);
   else if(탭==="sum") 집계그리기(rs);
+  else 넘긴것그리기();
 }
 function 목록그리기(rs){
   if(!rs.length){ $("p-list").innerHTML='<div class="empty">아직 읽은 이동표가 없습니다.</div>'; return; }
-  var 셈 = {};
-  rs.forEach(function(r){ 셈[r.원문] = (셈[r.원문]||0)+1; });
+  var 셈={};
+  rs.forEach(function(r){ 셈[r.원문]=(셈[r.원문]||0)+1; });
   var 뒤 = rs.slice().reverse().slice(0,200);
   $("p-list").innerHTML = 뒤.map(function(r){
-    var 겹 = 셈[r.원문] > 1;
-    var 꼬리 = [r.시각.slice(11,16)];
+    var 겹 = 셈[r.원문]>1;
+    var 꼬리=[r.시각.slice(11,16)];
     if(r.구역) 꼬리.push(r.구역);
-    if(r.품번) 꼬리.push("품번 "+r.품번);
+    if(r.방법) 꼬리.push(r.방법);
     if(r.비고) 꼬리.push(r.비고);
     return '<div class="item'+(겹?" dup":"")+'" data-id="'+esc(r.id)+'">'+
       '<div class="p">'+esc(r.원문)+'</div>'+
@@ -297,73 +327,64 @@ function 목록그리기(rs){
       '<div class="m">'+esc(꼬리.join(" · "))+'</div>'+
       '<div class="acts"><button data-act="edit">수정</button><button data-act="del">삭제</button></div>'+
     '</div>';
-  }).join("") + (rs.length>200 ? '<p class="help">최근 200건만 보입니다. 전체는 CSV로 내보내세요.</p>' : "");
+  }).join("") + (rs.length>200?'<p class="help">최근 200건만 보입니다. 전체는 CSV로 내보내세요.</p>':"");
 }
 function 집계그리기(rs){
   if(!rs.length){ $("p-sum").innerHTML='<div class="empty">집계할 기록이 없습니다.</div>'; return; }
-  var 글 = "";
-
-  // 1) 같은 로트를 두 번 찍은 것. 실사에서 가장 흔한 실수라 맨 위에 띄운다.
-  var 셈 = {};
-  rs.forEach(function(r){ 셈[r.원문] = (셈[r.원문]||0)+1; });
-  var 겹친것 = Object.keys(셈).filter(function(k){ return 셈[k] > 1; }).sort();
+  var 글="", 셈={};
+  rs.forEach(function(r){ 셈[r.원문]=(셈[r.원문]||0)+1; });
+  var 겹친것 = Object.keys(셈).filter(function(k){ return 셈[k]>1; }).sort();
   if(겹친것.length){
     글 += '<div class="dupbox"><h3>같은 로트를 두 번 이상 찍었습니다 — '+겹친것.length+'종</h3>'+
       겹친것.map(function(k){ return '<code>'+esc(k)+' ×'+셈[k]+'</code>'; }).join("")+
-      '<p class="help" style="color:var(--fg)">목록에서 붉은 줄을 찾아 지우세요. 같은 상자를 두 번 센 것일 수 있습니다.</p></div>';
+      '<p class="help" style="color:var(--fg)">목록에서 붉은 줄을 찾아 지우세요.</p></div>';
   }
-
+  var 방={};
+  rs.forEach(function(r){ var k=r.방법||"-"; 방[k]=(방[k]||0)+1; });
   글 += '<div class="card"><h2>합계</h2><table><tbody>'+
     '<tr><td>읽은 건수</td><td class="n">'+rs.length+'</td></tr>'+
     '<tr><td>서로 다른 로트</td><td class="n">'+Object.keys(셈).length+'</td></tr>'+
     (겹친것.length?'<tr><td style="color:var(--bad)">중복으로 더 찍힌 건수</td><td class="n" style="color:var(--bad)">'+(rs.length-Object.keys(셈).length)+'</td></tr>':'')+
+    Object.keys(방).sort().map(function(k){ return '<tr><td>'+esc(k)+'로 읽음</td><td class="n">'+방[k]+'</td></tr>'; }).join("")+
     '</tbody></table></div>';
-
-  // 2) 구역별
-  var 구 = {};
-  rs.forEach(function(r){ var k = r.구역 || "(구역 없음)"; 구[k] = (구[k]||0)+1; });
-  var 구키 = Object.keys(구).sort();
+  var 구={};
+  rs.forEach(function(r){ var k=r.구역||"(구역 없음)"; 구[k]=(구[k]||0)+1; });
   글 += '<div class="card"><h2>구역별</h2><table><thead><tr><th>구역</th><th style="text-align:right">건수</th></tr></thead><tbody>'+
-    구키.map(function(k){ return '<tr><td>'+esc(k)+'</td><td class="n">'+구[k]+'</td></tr>'; }).join("")+
+    Object.keys(구).sort().map(function(k){ return '<tr><td>'+esc(k)+'</td><td class="n">'+구[k]+'</td></tr>'; }).join("")+
     '</tbody></table></div>';
-
-  // 3) 품번은 알아낸 것이 있을 때만
-  var 품 = {};
-  rs.forEach(function(r){ if(r.품번) 품[r.품번] = (품[r.품번]||0)+1; });
-  var 품키 = Object.keys(품).sort();
-  if(품키.length){
-    글 += '<div class="card"><h2>품번별</h2><table><thead><tr><th>품번</th><th style="text-align:right">건수</th></tr></thead><tbody>'+
-      품키.map(function(k){ return '<tr><td>'+esc(k)+'</td><td class="n">'+품[k]+'</td></tr>'; }).join("")+
-      '</tbody></table><p class="help">품번을 못 알아낸 건 '+(rs.length - 품키.reduce(function(a,k){return a+품[k];},0))+'건입니다.</p></div>';
-  } else {
-    글 += '<p class="help">품번은 바코드에 들어 있지 않아 비어 있습니다. 사무실에서 로트번호로 MES와 맞춰 붙이게 됩니다.</p>';
-  }
+  글 += '<p class="help">품번은 비어 있습니다. 사무실에서 로트번호로 MES와 맞춰 붙입니다.</p>';
   $("p-sum").innerHTML = 글;
+}
+function 넘긴것그리기(){
+  var el=$("missbox");
+  if(!넘긴것.length){ el.innerHTML='<p class="help">아직 없습니다.</p>'; return; }
+  el.innerHTML = 넘긴것.slice().reverse().map(function(v){ return '<div class="miss">'+esc(v)+'</div>'; }).join("")+
+    '<p class="help">읽히기는 하는데 로트번호 형태가 아니어서 넘긴 값입니다.</p>';
 }
 
 /* ---- 읽었을 때 ---- */
-function 받았다(원문, 형식){
-  if(!원문) return;
+function 받았다(값, 방법){
+  if(!값) return;
+  var 번호 = 정규화(값);
   var 지금 = Date.now();
-  if(원문===마지막원문 && (지금-마지막때) < (설정.중복무시초*1000)) return;
-  마지막원문=원문; 마지막때=지금;
+  if(번호===마지막번호 && (지금-마지막때) < (설정.중복무시초*1000)) return;
 
-  // 로트번호 바코드가 아니면 조용히 넘긴다. 무엇을 읽었는지는 보여 줘서 설정을 고칠 수 있게 한다.
-  if(설정.로트형태){
-    var 맞나 = true;
-    try{ 맞나 = new RegExp(설정.로트형태).test(원문); }catch(e){ 맞나 = true; }
-    if(!맞나){ 알림("로트번호가 아니라 넘김: "+원문, "warn"); return; }
+  if(!형태맞나(번호)){
+    마지막번호=번호; 마지막때=지금;
+    if(넘긴것.indexOf(값)<0){ 넘긴것.push(값); if(넘긴것.length>10) 넘긴것.shift(); }
+    알림("로트번호가 아니라 넘김: "+값, "warn");
+    if(탭==="set") 넘긴것그리기();
+    return;
   }
-
+  마지막번호=번호; 마지막때=지금;
   삑(true);
-  담기(원문, 형식);
-  var 겹침 = 차수것().filter(function(x){ return x.원문===원문; }).length;
-  if(겹침 > 1){ 삑(false); 알림("이미 찍은 로트입니다 ("+겹침+"번째): "+원문, "warn"); }
-  else 알림("읽음: "+원문, "go");
+  담기(번호, 방법);
+  var 겹침 = 차수것().filter(function(x){ return x.원문===번호; }).length;
+  if(겹침>1){ 삑(false); 알림("이미 찍은 로트입니다 ("+겹침+"번째): "+번호, "warn"); }
+  else 알림("읽음: "+번호+" ("+방법+")", "go");
 }
-function 닫기(){ $("ask").hidden=true; $("ask").innerHTML=""; 대기=null; 잠김=false; }
 
-/* ---- 카메라 ---- */
+/* ---- 바코드 ---- */
 async function 해독기준비(){
   if(해독기!==null) return 해독기;
   해독기=false;
@@ -385,6 +406,70 @@ function zx준비(){
   }catch(e){ zx=null; }
   return zx;
 }
+
+/* ---- 글자 읽기 ---- */
+function 띠잘라내기(원본, 배){
+  // 화면의 흰 띠와 같은 영역만 잘라서 키우고 흑백 대비를 세게 준다.
+  var vw = 원본.videoWidth || 원본.width, vh = 원본.videoHeight || 원본.height;
+  if(!vw || !vh) return null;
+  var x = vw*0.06, w = vw*0.88, y = vh*0.36, h = vh*0.26;
+  배 = 배 || 2;
+  var c = document.createElement("canvas");
+  c.width = Math.round(w*배); c.height = Math.round(h*배);
+  var g = c.getContext("2d", {willReadFrequently:true});
+  g.drawImage(원본, x, y, w, h, 0, 0, c.width, c.height);
+  try{
+    var im = g.getImageData(0,0,c.width,c.height), d = im.data;
+    for(var i=0;i<d.length;i+=4){
+      var lum = 0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+      var v = lum>160 ? 255 : (lum<95 ? 0 : Math.round((lum-95)*255/65));
+      d[i]=d[i+1]=d[i+2]=v;
+    }
+    g.putImageData(im,0,0);
+  }catch(e){}
+  return c;
+}
+/* 준비가 끝날 때까지 기다려 준다. 예전에는 준비 중이면 그냥 null 을 돌려줘서
+   맨 처음 읽은 한 건이 조용히 사라졌다. */
+function ocr준비하기(){
+  if(ocr) return Promise.resolve(ocr);
+  if(ocr약속) return ocr약속;
+  if(typeof Tesseract==="undefined") return Promise.resolve(null);
+  알림("글자 읽기를 준비하는 중…");
+  ocr약속 = (async function(){
+    try{
+      var w = await Tesseract.createWorker("eng", 1);
+      await w.setParameters({ tessedit_char_whitelist:"0123456789-", tessedit_pageseg_mode:"7" });
+      ocr = w;
+      알림("글자 읽기 준비됐습니다.", "go");
+    }catch(e){
+      알림("글자 읽기를 준비하지 못했습니다. 바코드로만 읽습니다.", "bad");
+      ocr = null;
+      ocr약속 = null;   // 통신이 끊겼던 것일 수 있으니 다음에 다시 해 본다
+    }
+    return ocr;
+  })();
+  return ocr약속;
+}
+async function 글자시도(원본){
+  var w = await ocr준비하기();
+  if(!w) return "";
+  var c = 띠잘라내기(원본, 2);
+  if(!c) return "";
+  try{
+    var res = await w.recognize(c);
+    var t = (res && res.data && res.data.text) || "";
+    var lines = t.split(/\r?\n/);
+    for(var i=0;i<lines.length;i++){
+      var s = lines[i].replace(/[^\d-]/g,"");
+      var m = s.match(/(\d{6})-?(\d{3})-?(\d{3})/);
+      if(m) return m[1]+"-"+m[2]+"-"+m[3];
+    }
+  }catch(e){}
+  return "";
+}
+
+/* ---- 카메라 ---- */
 async function 시작(){
   if(돌고있음) return;
   if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
@@ -394,7 +479,7 @@ async function 시작(){
   $("viewmsg").textContent="카메라를 켜는 중…";
   try{
     스트림 = await navigator.mediaDevices.getUserMedia({
-      video:{ facingMode:{ideal:"environment"}, width:{ideal:1280}, height:{ideal:720} }, audio:false });
+      video:{ facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080} }, audio:false });
   }catch(e){
     $("viewmsg").textContent="카메라를 열지 못했습니다.";
     알림("카메라 권한을 허용해 주세요.","bad"); 도움말(); return;
@@ -406,35 +491,72 @@ async function 시작(){
   $("btn-go").textContent="스캔 멈춤"; $("btn-go").className="stop-btn";
   try{ if(navigator.wakeLock) wake = await navigator.wakeLock.request("screen"); }catch(e){}
 
-  var det = await 해독기준비();
-  if(det) 돌기(det);
-  else{
-    var r = zx준비();
-    if(!r){ 알림("바코드 해독기를 불러오지 못했습니다.","bad"); 멈추기(); return; }
-    try{ zxCtl = await r.decodeFromVideoElement(v, function(결과){ if(결과 && !잠김) 받았다(결과.getText(),""); }); }
-    catch(e){ 알림("카메라 해독을 시작하지 못했습니다.","bad"); 멈추기(); }
-  }
+  트랙 = 스트림.getVideoTracks()[0];
+  카메라조절();
+
+  if(설정.읽기!=="바코드") ocr준비하기();
+  돌기();
 }
-async function 돌기(det){
+
+function 카메라조절(){
+  if(!트랙) return;
+  var caps = {};
+  try{ caps = 트랙.getCapabilities ? 트랙.getCapabilities() : {}; }catch(e){}
+  // 계속 초점 맞추기
+  try{ if(caps.focusMode && caps.focusMode.indexOf("continuous")>=0) 트랙.applyConstraints({advanced:[{focusMode:"continuous"}]}); }catch(e){}
+  // 손전등
+  if(caps.torch){ $("b-torch").hidden=false; } else { $("b-torch").hidden=true; }
+  // 확대
+  if(caps.zoom && caps.zoom.max > caps.zoom.min){
+    var z=$("b-zoom");
+    z.min=caps.zoom.min; z.max=caps.zoom.max;
+    z.step=caps.zoom.step||0.1; z.value=트랙.getSettings().zoom||caps.zoom.min;
+    $("zoomwrap").hidden=false;
+  } else { $("zoomwrap").hidden=true; }
+}
+
+async function 돌기(){
   var v=$("vid");
+  var det = (설정.읽기==="글자") ? null : await 해독기준비();
+  var zr = (설정.읽기==="글자") ? null : (det ? null : zx준비());
+  var 다음글자 = 0;
   while(돌고있음 && !멈춤){
     if(!잠김 && v.readyState>=2){
-      try{ var c = await det.detect(v); if(c && c.length) 받았다(c[0].rawValue, c[0].format||""); }catch(e){}
+      // 바코드 먼저 (빠르다)
+      if(det){
+        try{ var c = await det.detect(v); if(c && c.length) 받았다(c[0].rawValue, "바코드"); }catch(e){}
+      } else if(zr){
+        try{
+          var 캔 = 띠잘라내기(v, 1.6);
+          if(캔){ var r = await zr.decodeFromCanvas(캔); if(r) 받았다(r.getText(), "바코드"); }
+        }catch(e){}
+      }
+      // 글자는 무거우니 가끔만
+      if(설정.읽기!=="바코드" && !ocr도는중 && Date.now()>다음글자){
+        ocr도는중 = true;
+        글자시도(v).then(function(t){
+          if(t) 받았다(t, "글자");
+        }).catch(function(){}).then(function(){
+          ocr도는중 = false; 다음글자 = Date.now()+600;
+        });
+      }
     }
-    await new Promise(function(r){ setTimeout(r,110); });
+    await new Promise(function(r){ setTimeout(r,120); });
   }
 }
+
 function 멈추기(){
   멈춤=true; 돌고있음=false;
   try{ if(zxCtl && zxCtl.stop) zxCtl.stop(); }catch(e){} zxCtl=null;
   try{ if(zx && zx.reset) zx.reset(); }catch(e){}
-  try{ if(스트림) 스트림.getTracks().forEach(function(t){t.stop();}); }catch(e){} 스트림=null;
+  try{ if(스트림) 스트림.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+  스트림=null; 트랙=null;
   try{ $("vid").srcObject=null; }catch(e){}
   $("view").classList.remove("live");
+  $("b-torch").hidden=true; $("b-torch").classList.remove("on"); $("zoomwrap").hidden=true;
   $("viewmsg").innerHTML='아래 <b style="color:#eef2f7">&nbsp;스캔 시작&nbsp;</b> 을 누르세요';
   $("btn-go").textContent="스캔 시작"; $("btn-go").className="go-btn";
   try{ if(wake) wake.release(); }catch(e){} wake=null;
-  닫기();
 }
 function 도움말(){
   var h=$("help"); if(!h.hidden) return; h.hidden=false;
@@ -443,20 +565,44 @@ function 도움말(){
     '그래도 안 되면 <b>사진</b> 단추로 한 장씩 찍어도 기록은 똑같이 쌓입니다.</div>';
 }
 
-/* ---- 사진 ---- */
-async function 사진해독(file){
+/* ---- 사진 한 장 ---- */
+async function 사진읽기(file){
   var bmp=null;
   try{ bmp = await createImageBitmap(file); }catch(e){}
-  var det = await 해독기준비();
-  if(det && bmp){
-    try{ var c = await det.detect(bmp); if(c && c.length) return {원문:c[0].rawValue, 형식:c[0].format||""}; }catch(e){}
+  if(!bmp) return null;
+  if(설정.읽기!=="글자"){
+    var det = await 해독기준비();
+    if(det){
+      try{ var c = await det.detect(bmp); if(c && c.length) return {값:c[0].rawValue, 방법:"바코드"}; }catch(e){}
+    }
+    var r = zx준비();
+    if(r){
+      var u=null;
+      try{ u=URL.createObjectURL(file); var res = await r.decodeFromImageUrl(u); if(res) return {값:res.getText(), 방법:"바코드"}; }
+      catch(e){}
+      finally{ if(u) URL.revokeObjectURL(u); }
+    }
   }
-  var r = zx준비();
-  if(r){
-    var u=null;
-    try{ u=URL.createObjectURL(file); var res = await r.decodeFromImageUrl(u); if(res) return {원문:res.getText(),형식:""}; }
-    catch(e){}
-    finally{ if(u) URL.revokeObjectURL(u); }
+  if(설정.읽기!=="바코드"){
+    // 사진은 띠가 어디인지 모르니 전체를 한 번, 가운데를 한 번 본다.
+    var w = await ocr준비하기();
+    if(w){
+      var 후보 = [];
+      var 전체 = document.createElement("canvas");
+      전체.width = bmp.width; 전체.height = bmp.height;
+      전체.getContext("2d").drawImage(bmp,0,0);
+      후보.push(전체);
+      var 가운데 = 띠잘라내기(bmp, 2);
+      if(가운데) 후보.push(가운데);
+      for(var i=0;i<후보.length;i++){
+        try{
+          var res2 = await w.recognize(후보[i]);
+          var t = (res2 && res2.data && res2.data.text) || "";
+          var m = t.replace(/[^\d\-\n]/g,"").match(/(\d{6})-?(\d{3})-?(\d{3})/);
+          if(m) return {값:m[1]+"-"+m[2]+"-"+m[3], 방법:"글자"};
+        }catch(e){}
+      }
+    }
   }
   return null;
 }
@@ -465,8 +611,8 @@ async function 사진해독(file){
 function 표(){
   var rs = 차수것();
   return {
-    머리: ["차수","스캔시각","구역","로트번호","품번","작업자","비고"],
-    몸: rs.map(function(r){ return [r.차수,r.시각,r.구역,r.원문,r.품번,r.작업자,r.비고]; })
+    머리: ["차수","스캔시각","구역","로트번호","품번","작업자","읽은방법","비고"],
+    몸: rs.map(function(r){ return [r.차수,r.시각,r.구역,r.원문,r.품번,r.작업자,r.방법,r.비고]; })
   };
 }
 function csv(){
@@ -485,18 +631,29 @@ $("in-photo").onchange = async function(e){
   var f = e.target.files && e.target.files[0]; e.target.value="";
   if(!f) return;
   알림("사진을 읽는 중…");
-  var hit = await 사진해독(f);
-  if(!hit){ 삑(false); 알림("바코드를 읽지 못했습니다. 더 가까이 찍어 보세요.","bad"); return; }
-  마지막원문=""; 받았다(hit.원문, hit.형식);
+  var hit = await 사진읽기(f);
+  if(!hit){ 삑(false); 알림("읽지 못했습니다. 로트번호가 크게 나오도록 다시 찍어 보세요.","bad"); return; }
+  마지막번호=""; 받았다(hit.값, hit.방법);
+};
+$("b-torch").onclick = async function(){
+  if(!트랙) return;
+  var 켤까 = !$("b-torch").classList.contains("on");
+  try{
+    await 트랙.applyConstraints({advanced:[{torch:켤까}]});
+    $("b-torch").classList.toggle("on", 켤까);
+  }catch(e){ 알림("이 폰은 손전등을 못 씁니다.","warn"); }
+};
+$("b-zoom").oninput = function(e){
+  if(!트랙) return;
+  try{ 트랙.applyConstraints({advanced:[{zoom:parseFloat(e.target.value)}]}); }catch(err){}
 };
 $("btn-undo").onclick = function(){
   var rs = 차수것();
   if(!rs.length){ 알림("되돌릴 기록이 없습니다.","warn"); return; }
   var last = rs[rs.length-1];
   기록 = 기록.filter(function(r){ return r.id!==last.id; });
-  마지막원문="";
-  기록저장(); 그리기();
-  알림("지웠습니다: "+(last.품번||last.원문),"warn");
+  마지막번호=""; 기록저장(); 그리기();
+  알림("지웠습니다: "+last.원문,"warn");
 };
 
 $("p-list").addEventListener("click", function(e){
@@ -518,7 +675,7 @@ $("p-list").addEventListener("click", function(e){
     '<div class="acts"><button id="e-ok">확인</button><button id="e-no">취소</button></div>';
   box.querySelector("#e-ok").onclick = function(){
     var 새 = box.querySelector("#e-p").value.trim();
-    if(새) r.원문 = 새;                       // 잘못 읽힌 로트번호를 손으로 고칠 수 있게
+    if(새) r.원문 = 새;
     r.비고 = box.querySelector("#e-m").value.trim();
     기록저장(); 그리기();
   };
@@ -535,12 +692,14 @@ $("f-loc").oninput=function(e){ 설정.구역=e.target.value; 설정저장(); };
 $("f-who").oninput=function(e){ 설정.작업자=e.target.value; 설정저장(); };
 
 function 설정읽어들이기(){
+  설정.읽기 = $("s-how").value;
   설정.중복무시초 = Math.max(0, parseInt($("s-dup").value,10)||0);
   설정.소리 = $("s-beep").value==="1";
   설정.로트형태 = $("s-shape").value.trim();
   설정저장();
+  if(설정.읽기!=="바코드") ocr준비하기();
 }
-["s-dup","s-beep","s-shape"].forEach(function(id){
+["s-how","s-dup","s-beep","s-shape"].forEach(function(id){
   $(id).addEventListener("input", 설정읽어들이기);
   $(id).addEventListener("change", 설정읽어들이기);
 });
@@ -552,7 +711,7 @@ $("b-csv").onclick = function(){
   a.href = URL.createObjectURL(blob);
   a.download = "재고실사_"+설정.차수.replace(/[^\w가-힣.-]+/g,"_")+".csv";
   a.click();
-  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  setTimeout(function(){ URL.revokeObjectURL(a.href); },4000);
   알림("다운로드 폴더에 저장했습니다.","go");
 };
 $("b-tsv").onclick = async function(){
@@ -576,14 +735,17 @@ window.addEventListener("beforeunload", function(){
 });
 
 /* ---- 시작 ---- */
-설정 = Object.assign(설정, 읽기(KS,{}));
-기록 = 읽기(KR,[]);
+설정 = Object.assign(설정, 읽기저장(KS,{}));
+기록 = 읽기저장(KR,[]);
 $("f-round").value=설정.차수; $("f-loc").value=설정.구역||""; $("f-who").value=설정.작업자||"";
+$("s-how").value = 설정.읽기||"둘다";
 $("s-dup").value = 설정.중복무시초;
 $("s-beep").value = 설정.소리?"1":"0";
 $("s-shape").value = 설정.로트형태||"";
 그리기();
 if(!window.isSecureContext) 도움말();
+// 스캔 시작을 누르기 전에 미리 받아 둔다. 현장에서 기다리지 않게.
+if(설정.읽기!=="바코드") setTimeout(ocr준비하기, 1200);
 })();
 </script>
 </body>
