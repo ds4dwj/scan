@@ -197,7 +197,7 @@ td.n{text-align:right;white-space:nowrap}
         <h2>로트번호 형태</h2>
         <label class="lab" for="s-shape">이 형태가 아니면 넘김 (비우면 전부 받음)</label>
         <input id="s-shape" autocomplete="off" spellcheck="false">
-        <p class="help">기본값은 <code>260811-001-020</code> 꼴만 받습니다.
+        <p class="help">기본값은 <code>260811-001-020</code> 과 <code>S2611-115-001</code> 두 꼴을 받습니다.
         이동표 한 장에 공정 바코드가 여러 개라 엉뚱한 것을 막기 위한 것입니다.
         읽히는데 자꾸 넘어가면 이 칸을 비우고, 아래 기록에 뜨는 값을 알려주세요.</p>
       </div>
@@ -243,8 +243,13 @@ function 시각(){ var d=new Date(), p=function(n){return String(n).padStart(2,"
   return 오늘()+" "+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds()); }
 
 var KS="실사설정_v2", KR="실사기록_v1";
+/* 로트 두 가지를 다 받는다.
+   260811-001-020  현장에서 찍히는 것 (앞 6자리 = 날짜)
+   S2611-115-001   관리자가 직접 내리는 것 (앞에 글자 + 4자리) */
+var 기본형태 = "^[A-Z]{0,2}(\\d{6}|\\d{4})-?\\d{3}-?\\d{3}$";
+var 옛형태 = ["^\\d{6}-?\\d{3}-?\\d{3}$"];   // 폰에 남아 있는 옛 설정은 조용히 새것으로 바꾼다
 var 설정 = { 차수:오늘()+" 실사", 구역:"", 작업자:"", 중복무시초:4, 소리:true,
-             읽기:"스캐너", 로트형태:"^\\d{6}-?\\d{3}-?\\d{3}$" };
+             읽기:"스캐너", 로트형태:기본형태 };
 var 기록 = [], 넘긴것 = [];
 var 탭 = "list";
 var 스트림=null, 트랙=null, 돌고있음=false, 멈춤=false, 해독기=null, zx=null, zxCtl=null;
@@ -290,11 +295,35 @@ function 알림(글,종류){
    바코드로 읽든 글자로 읽든 같은 모양이 되게 한다. 안 그러면 같은 상자가 두 건으로 남는다. */
 function 정규화(s){
   if(!s) return "";
-  var t = String(s).trim().toUpperCase()
-    .replace(/[OQD]/g,"0").replace(/[IL|]/g,"1").replace(/S/g,"5").replace(/B/g,"8").replace(/Z/g,"2")
-    .replace(/[^\dA-Z-]/g,"");
-  var m = t.match(/(\d{6})-?(\d{3})-?(\d{3})/);
-  if(m) return m[1]+"-"+m[2]+"-"+m[3];
+  var 원 = String(s).trim().toUpperCase().replace(/[^\dA-Z-]/g,"");
+
+  // 스캐너가 'LOT' 같은 머리말을 붙여 보내는 경우만 떼어낸다 (S 한 글자는 로트의 일부라 건드리지 않음).
+  원 = 원.replace(/^[A-Z]{3,}?(?=[A-Z]\d)/, "").replace(/^[A-Z]{3,}(?=\d)/, "");
+
+  // S2611-115-001 처럼 맨 앞에 붙는 글자는 로트의 일부다. 숫자로 바꾸면 안 된다.
+  var 앞 = "", 뒤 = 원, g = 원.match(/^([A-Z]{1,2})(?=\d)/);
+  if(g){ 앞 = g[1]; 뒤 = 원.slice(앞.length); }
+
+  // 앞글자를 뺀 나머지는 숫자여야 하니, 글자로 잘못 읽힌 것만 숫자로 바로잡는다.
+  var t = 뒤.replace(/[OQD]/g,"0").replace(/[IL|]/g,"1").replace(/S/g,"5")
+            .replace(/B/g,"8").replace(/Z/g,"2").replace(/[^\d-]/g,"");
+
+  // 숫자 덩어리 중간을 잘라내면 안 된다(52611 에서 2611 만 떼면 엉뚱한 로트가 된다).
+  // 앞뒤가 숫자가 아닌 자리에서 시작하는 것만 찾는다.
+  var re = /(\d{4,6})-?(\d{3})-?(\d{3})(?!\d)/g, m = null, k;
+  while((k = re.exec(t))){
+    if(k.index>0 && /\d/.test(t.charAt(k.index-1))){ re.lastIndex = k.index+1; continue; }
+    m = k; break;
+  }
+  if(m){
+    var 몸 = m[1];
+    if(몸.length === 5){
+      // 앞자리는 4개(글자 로트)나 6개(날짜 로트)다. 5개면 글자 하나를 숫자로 잘못 읽은 것.
+      if(!앞 && 몸.charAt(0)==="5") return "S"+몸.slice(1)+"-"+m[2]+"-"+m[3];
+      return String(s).trim();   // 무엇을 잘못 읽었는지 모르면 손대지 않고 넘긴다
+    }
+    return 앞 + 몸 + "-" + m[2] + "-" + m[3];
+  }
   return String(s).trim();
 }
 function 형태맞나(s){
@@ -455,7 +484,8 @@ function ocr준비하기(){
   ocr약속 = (async function(){
     try{
       var w = await Tesseract.createWorker("eng", 1);
-      await w.setParameters({ tessedit_char_whitelist:"0123456789-", tessedit_pageseg_mode:"7" });
+      // S 는 관리자 로트(S2611-...)의 앞글자라 같이 읽는다. 가운데 S 는 정규화에서 5로 돌린다.
+      await w.setParameters({ tessedit_char_whitelist:"0123456789-S", tessedit_pageseg_mode:"7" });
       ocr = w;
       알림("글자 읽기 준비됐습니다.", "go");
     }catch(e){
@@ -824,6 +854,8 @@ window.addEventListener("beforeunload", function(){
 
 /* ---- 시작 ---- */
 설정 = Object.assign(설정, 읽기저장(KS,{}));
+// 폰에 옛 형태가 저장돼 있으면 새것으로 바꾼다 (S 로트가 넘어가지 않게).
+if(옛형태.indexOf(설정.로트형태) >= 0){ 설정.로트형태 = 기본형태; 설정저장(); }
 기록 = 읽기저장(KR,[]);
 $("f-round").value=설정.차수; $("f-loc").value=설정.구역||""; $("f-who").value=설정.작업자||"";
 $("s-how").value = 설정.읽기||"둘다";
