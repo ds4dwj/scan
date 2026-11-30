@@ -34,9 +34,10 @@ header{background:var(--panel);border-bottom:1px solid var(--line);padding-block
 .pill.n{background:var(--go-dim);color:var(--go);font-weight:700}
 .ctx{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-top:8px}
 label.lab{display:block;font-size:.62rem;letter-spacing:.08em;color:var(--muted);margin-bottom:3px}
-input,select{font-family:inherit;font-size:16px;color:var(--fg);background:var(--panel2);border:1px solid var(--line);
+input,select,textarea{font-family:inherit;font-size:16px;color:var(--fg);background:var(--panel2);border:1px solid var(--line);
   border-radius:8px;padding:8px 9px;width:100%;min-width:0}
-input:focus,select:focus{outline:2px solid var(--key);outline-offset:1px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--key);outline-offset:1px}
+textarea{font-family:var(--mono);font-size:12px;line-height:1.5;white-space:pre;resize:vertical}
 
 main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 
@@ -228,10 +229,25 @@ td.n{text-align:right;white-space:nowrap}
       <div class="card">
         <h2>사무실로 옮기기</h2>
         <div class="rowbtn">
+          <button id="b-share" class="go-btn">카톡·메일로 바로 보내기</button>
           <button id="b-csv">CSV 파일로 내려받기</button>
+          <button id="b-text">글자로 보기 (복사해서 보내기)</button>
           <button id="b-tsv">엑셀에 붙여넣게 복사</button>
         </div>
-        <p class="help">CSV는 폰 <b>다운로드</b> 폴더에 저장됩니다. 메일이나 메신저로 PC에 보내면 됩니다.</p>
+        <p class="help"><b>바로 보내기</b>가 가장 쉽습니다. 공유 창이 뜨면 카톡(나와의 채팅)이나 메일을 고르세요.
+        내려받기는 폰 <b>다운로드</b> 폴더에 저장됩니다.
+        둘 다 안 되면 <b>글자로 보기</b>로 복사해서 카톡에 붙여넣으세요.</p>
+      </div>
+
+      <div class="card" id="textbox" hidden>
+        <h2>CSV 글자</h2>
+        <textarea id="csv-text" rows="9" readonly spellcheck="false"></textarea>
+        <div class="rowbtn">
+          <button id="b-copycsv">전부 복사</button>
+          <button id="b-closetext">닫기</button>
+        </div>
+        <p class="help">이 글자를 통째로 복사해 카톡이나 메일로 보내세요.
+        PC에서 메모장에 붙여넣고 <code>실사.csv</code> 로 저장하면 됩니다(인코딩 UTF-8).</p>
       </div>
 
       <div class="card">
@@ -941,20 +957,83 @@ function 설정읽어들이기(){
   $(id).addEventListener("change", 설정읽어들이기);
 });
 
+/* ---- 사무실로 옮기기 ----
+   폰·브라우저에 따라 내려받기가 막힌다("지원하지 않는 파일"). 길을 세 개 열어 둔다.
+   1) 공유  2) 내려받기  3) 글자로 보고 복사 */
+function 파일이름(){
+  return "재고실사_" + String(설정.차수||"실사").replace(/[^\w가-힣.-]+/g,"_") + ".csv";
+}
+function 글자칸열기(){
+  $("csv-text").value = csv().replace(/^﻿/,"");   // 눈에 안 보이는 머리글자는 빼고 보여준다
+  $("textbox").hidden = false;
+  try{ $("textbox").scrollIntoView({behavior:"smooth", block:"center"}); }catch(e){}
+}
+function 복사하기(글){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    return navigator.clipboard.writeText(글);
+  }
+  // 옛 브라우저용
+  return new Promise(function(풀기, 막힘){
+    try{
+      var t=document.createElement("textarea");
+      t.value=글; t.style.position="fixed"; t.style.opacity="0";
+      document.body.appendChild(t); t.focus(); t.select();
+      var ok=document.execCommand("copy");
+      document.body.removeChild(t);
+      ok ? 풀기() : 막힘(new Error("복사 막힘"));
+    }catch(e){ 막힘(e); }
+  });
+}
+
+$("b-share").onclick = async function(){
+  if(!차수것().length){ 알림("보낼 기록이 없습니다.","warn"); return; }
+  var 글 = csv(), 파일 = null;
+  try{ if(typeof File==="function") 파일 = new File([글], 파일이름(), {type:"text/csv"}); }catch(e){}
+  // 파일 그대로 보내기 (가장 깔끔하다)
+  if(파일 && navigator.canShare && navigator.canShare({files:[파일]})){
+    try{ await navigator.share({files:[파일], title:설정.차수}); 알림("보냈습니다.","go"); return; }
+    catch(e){ if(e && e.name==="AbortError") return; }
+  }
+  // 파일 공유가 막힌 폰이면 글자로 보낸다
+  if(navigator.share){
+    try{ await navigator.share({title:설정.차수, text:글.replace(/^﻿/,"")}); 알림("보냈습니다.","go"); return; }
+    catch(e){ if(e && e.name==="AbortError") return; }
+  }
+  글자칸열기();
+  알림("이 브라우저는 공유가 안 됩니다. 아래 글자를 복사해 보내세요.","warn");
+};
+
 $("b-csv").onclick = function(){
   if(!차수것().length){ 알림("내보낼 기록이 없습니다.","warn"); return; }
-  var blob = new Blob([csv()], {type:"text/csv;charset=utf-8"});
-  var a = $("dl");
-  a.href = URL.createObjectURL(blob);
-  a.download = "재고실사_"+설정.차수.replace(/[^\w가-힣.-]+/g,"_")+".csv";
-  a.click();
-  setTimeout(function(){ URL.revokeObjectURL(a.href); },4000);
-  알림("다운로드 폴더에 저장했습니다.","go");
+  try{
+    var blob = new Blob([csv()], {type:"text/csv;charset=utf-8"});
+    var a = $("dl");
+    a.href = URL.createObjectURL(blob);
+    a.download = 파일이름();
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); },4000);
+    알림("다운로드 폴더에 저장했습니다. 안 보이면 [바로 보내기]를 쓰세요.","go");
+  }catch(e){
+    글자칸열기();
+    알림("내려받기가 막혔습니다. 아래 글자를 복사해 보내세요.","warn");
+  }
 };
+
+$("b-text").onclick = function(){
+  if(!차수것().length){ 알림("보여줄 기록이 없습니다.","warn"); return; }
+  글자칸열기();
+};
+$("b-closetext").onclick = function(){ $("textbox").hidden = true; };
+$("b-copycsv").onclick = async function(){
+  var el = $("csv-text");
+  try{ await 복사하기(el.value); 알림("복사했습니다. 카톡이나 메일에 붙여넣으세요.","go"); }
+  catch(e){ el.focus(); el.select(); 알림("길게 눌러 [전체 선택] → [복사] 해 주세요.","warn"); }
+};
+
 $("b-tsv").onclick = async function(){
   if(!차수것().length){ 알림("복사할 기록이 없습니다.","warn"); return; }
-  try{ await navigator.clipboard.writeText(tsv()); 알림("복사했습니다. 엑셀에 붙여넣으세요.","go"); }
-  catch(e){ 알림("복사가 막혀 있습니다. CSV로 내려받으세요.","warn"); }
+  try{ await 복사하기(tsv()); 알림("복사했습니다. 엑셀에 붙여넣으세요.","go"); }
+  catch(e){ 알림("복사가 막혀 있습니다. [글자로 보기]를 쓰세요.","warn"); }
 };
 $("b-clear").onclick = function(){
   var n = 차수것().length;
