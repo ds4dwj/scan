@@ -989,7 +989,7 @@ $("btn-go").onclick = function(){ if(돌고있음) 멈추기(); else 시작(); }
    스캐너는 폰에 '키보드' 로 잡히므로 화면을 막아도 쏘는 것은 그대로 들어온다.
    통을 들고 다니다 화면이 눌려 [되돌리기]나 탭이 눌리는 것을 막는 것이 목적이다.
    폰 자체 버튼(홈·전원·알림창)까지는 못 막는다. 이 페이지 안에서만 막는 것이다. */
-var 터치잠김 = false, 누름시작 = 0, 누름타이머 = null;
+var 터치잠김 = false, 누름타이머 = null, 누름x = 0, 누름y = 0;
 var 해제시간 = 2000;
 
 function 잠금그리기(){
@@ -1023,12 +1023,24 @@ function 잠금끄기(알릴){
   el.addEventListener("touchstart", function(e){
     e.preventDefault();            // 포커스가 scan-in 에서 떠나지 않게
     if(누름타이머) return;
-    누름시작 = Date.now();
+    var t = e.touches && e.touches[0];
+    누름x = t ? t.clientX : 0;
+    누름y = t ? t.clientY : 0;
     el.classList.add("holding");
     $("tlock-bar").style.width = "100%";
     누름타이머 = setTimeout(function(){ 그만(); 삑(true); 잠금끄기(true); }, 해제시간);
   }, {passive:false});
-  ["touchend","touchcancel","touchmove"].forEach(function(n){
+  /* 손가락은 가만히 눌러도 1~2px 씩 흔들린다. touchmove 를 전부 취소로 보면
+     누르자마자 꺼져서 영영 안 풀린다. 눈에 띄게 움직였을 때만 취소한다. */
+  el.addEventListener("touchmove", function(e){
+    e.preventDefault();
+    if(!누름타이머) return;
+    var t = e.touches && e.touches[0];
+    if(!t) return;
+    var dx = t.clientX - 누름x, dy = t.clientY - 누름y;
+    if(dx*dx + dy*dy > 1600) 그만();        // 40px 넘게 끌면 취소
+  }, {passive:false});
+  ["touchend","touchcancel"].forEach(function(n){
     el.addEventListener(n, function(e){ e.preventDefault(); 그만(); }, {passive:false});
   });
   // 마우스로 보는 경우(PC 미리보기)도 같게
