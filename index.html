@@ -116,18 +116,6 @@ td.n{text-align:right;white-space:nowrap}
   background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:.9rem;
   max-width:88vw;text-align:center;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
-
-/* 터치 잠금 — 스캐너로 쏘는 동안 화면이 눌려 엉뚱한 것이 눌리는 것을 막는다.
-   쏘는 것은 키보드 입력이라 이 막이 있어도 그대로 들어온다. 토스트(z-index 30)는 위에 뜬다. */
-#tlock{position:fixed;inset:0;z-index:25;background:rgba(8,10,14,.94);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
-  text-align:center;padding:24px;-webkit-user-select:none;user-select:none;touch-action:none}
-#tlock .big{font-size:1.5rem;font-weight:700;color:#eef2f7}
-#tlock .sm{font-size:.9rem;color:var(--muted);line-height:1.6}
-#tlock .cnt{font-family:var(--mono);font-size:2.6rem;color:var(--go);line-height:1}
-#tlock .hold{height:6px;width:190px;border-radius:3px;background:#2a2f3a;overflow:hidden}
-#tlock .hold i{display:block;height:100%;width:0;background:var(--go);transition:width .1s linear}
-#tlock.holding .sm{color:var(--go)}
 #toast.go{border-color:var(--go);color:var(--go)}
 #toast.warn{border-color:var(--warn);color:var(--warn)}
 #toast.bad{border-color:var(--bad);color:var(--bad)}
@@ -256,13 +244,6 @@ td.n{text-align:right;white-space:nowrap}
           <div><label class="lab" for="s-beep">소리</label>
             <select id="s-beep"><option value="1">켬</option><option value="0">끔 (진동만)</option></select></div>
         </div>
-        <div style="margin-top:9px">
-          <label class="lab" for="s-tlock">터치 잠금 (스캐너로 쏠 때)</label>
-          <select id="s-tlock"><option value="1">켬 — 대기 시작하면 화면을 잠근다</option><option value="0">끔</option></select>
-        </div>
-        <p class="help">통을 들고 다니다 화면이 눌려 <b>[되돌리기]</b> 나 탭이 눌리는 것을 막습니다.
-        잠겨 있어도 <b>쏘는 것은 그대로 들어옵니다</b> (스캐너는 키보드로 잡히기 때문입니다).
-        풀려면 화면을 <b>2초 길게</b> 누르세요. 폰 홈 버튼이나 알림창까지는 막지 못합니다.</p>
       </div>
 
       <div class="card">
@@ -321,13 +302,6 @@ td.n{text-align:right;white-space:nowrap}
 <input type="file" id="in-photo" accept="image/*" capture="environment" hidden>
 <input type="file" id="in-mes" accept=".json,application/json,text/plain" hidden>
 <a id="dl" hidden></a>
-<div id="tlock" hidden>
-  <div class="big">🔒 터치 잠김</div>
-  <div class="sm">이 차수에 담은 것</div>
-  <div class="cnt" id="tlock-n">0</div>
-  <div class="sm" id="tlock-sm">쏘면 그대로 들어옵니다. 화면은 안 눌립니다.<br>풀려면 <b>2초 길게</b> 누르세요.</div>
-  <div class="hold"><i id="tlock-bar"></i></div>
-</div>
 <div id="toast"></div>
 
 <script src="zxing.js"></script>
@@ -350,7 +324,7 @@ var KS="실사설정_v2", KR="실사기록_v1";
 var 기본형태 = "^[A-Z]{0,2}(\\d{6}|\\d{4})-?\\d{3}-?\\d{3}$";
 var 옛형태 = ["^\\d{6}-?\\d{3}-?\\d{3}$"];   // 폰에 남아 있는 옛 설정은 조용히 새것으로 바꾼다
 var 설정 = { 차수:오늘()+" 실사", 구역:"", 작업자:"", 중복무시초:4, 소리:true,
-             읽기:"스캐너", 로트형태:기본형태, 앞글자:"SR", 터치잠금:true };
+             읽기:"스캐너", 로트형태:기본형태, 앞글자:"SR" };
 var 기록 = [], 넘긴것 = [];
 var 탭 = "list";
 var 스트림=null, 트랙=null, 돌고있음=false, 멈춤=false, 해독기=null, zx=null, zxCtl=null;
@@ -582,7 +556,6 @@ function MES그리기(){
 function 그리기(){
   var rs = 차수것();
   $("pill-n").textContent = rs.length+"건";
-  if(터치잠김) $("tlock-n").textContent = rs.length;
   $("p-list").hidden = 탭!=="list"; $("p-sum").hidden = 탭!=="sum"; $("p-set").hidden = 탭!=="set";
   $("nolot").hidden = 탭!=="list";
   $("t-list").setAttribute("aria-selected", 탭==="list");
@@ -818,7 +791,6 @@ async function 시작(){
     $("btn-go").textContent="대기 멈춤"; $("btn-go").className="stop-btn";
     스캐너칸focus();
     알림("스캐너로 쏘세요.","go");
-    if(설정.터치잠금) setTimeout(잠금켜기, 700);   // 토스트를 읽을 틈을 두고 잠근다
     return;
   }
 
@@ -897,7 +869,6 @@ async function 돌기(){
 
 function 멈추기(){
   멈춤=true; 돌고있음=false;
-  잠금끄기(false);
   $("scanbox").classList.remove("ready");
   $("scan-state").textContent = "스캐너 대기 중";
   try{ $("scan-in").blur(); }catch(e){}
@@ -985,76 +956,6 @@ $("btn-go").onclick = function(){ if(돌고있음) 멈추기(); else 시작(); }
    USB/블루투스 바코드 스캐너는 폰에 키보드로 잡힌다. 쏘면 글자가 타이핑되고
    보통 끝에 엔터가 붙는다. 엔터를 안 붙이게 설정된 스캐너도 있어서,
    글자가 멎고 잠깐 지나면 형태를 보고 받아들인다. */
-/* ---- 터치 잠금 ----
-   스캐너는 폰에 '키보드' 로 잡히므로 화면을 막아도 쏘는 것은 그대로 들어온다.
-   통을 들고 다니다 화면이 눌려 [되돌리기]나 탭이 눌리는 것을 막는 것이 목적이다.
-   폰 자체 버튼(홈·전원·알림창)까지는 못 막는다. 이 페이지 안에서만 막는 것이다. */
-var 터치잠김 = false, 누름타이머 = null, 누름x = 0, 누름y = 0;
-var 해제시간 = 2000;
-
-function 잠금그리기(){
-  var n = 기록.filter(function(r){ return r.차수===설정.차수; }).length;
-  $("tlock-n").textContent = n;
-}
-function 잠금켜기(){
-  if(터치잠김) return;
-  터치잠김 = true;
-  잠금그리기();
-  $("tlock").hidden = false;
-  스캐너칸focus();
-}
-function 잠금끄기(알릴){
-  if(!터치잠김) return;
-  터치잠김 = false;
-  $("tlock").hidden = true;
-  $("tlock").classList.remove("holding");
-  $("tlock-bar").style.width = "0";
-  clearTimeout(누름타이머); 누름타이머 = null;
-  if(알릴) 알림("터치 잠금을 풀었습니다.","go");
-  if(돌고있음 && 설정.읽기==="스캐너") 스캐너칸focus();
-}
-(function(){
-  var el = $("tlock");
-  function 그만(){
-    clearTimeout(누름타이머); 누름타이머 = null;
-    el.classList.remove("holding");
-    $("tlock-bar").style.width = "0";
-  }
-  el.addEventListener("touchstart", function(e){
-    e.preventDefault();            // 포커스가 scan-in 에서 떠나지 않게
-    if(누름타이머) return;
-    var t = e.touches && e.touches[0];
-    누름x = t ? t.clientX : 0;
-    누름y = t ? t.clientY : 0;
-    el.classList.add("holding");
-    $("tlock-bar").style.width = "100%";
-    누름타이머 = setTimeout(function(){ 그만(); 삑(true); 잠금끄기(true); }, 해제시간);
-  }, {passive:false});
-  /* 손가락은 가만히 눌러도 1~2px 씩 흔들린다. touchmove 를 전부 취소로 보면
-     누르자마자 꺼져서 영영 안 풀린다. 눈에 띄게 움직였을 때만 취소한다. */
-  el.addEventListener("touchmove", function(e){
-    e.preventDefault();
-    if(!누름타이머) return;
-    var t = e.touches && e.touches[0];
-    if(!t) return;
-    var dx = t.clientX - 누름x, dy = t.clientY - 누름y;
-    if(dx*dx + dy*dy > 1600) 그만();        // 40px 넘게 끌면 취소
-  }, {passive:false});
-  ["touchend","touchcancel"].forEach(function(n){
-    el.addEventListener(n, function(e){ e.preventDefault(); 그만(); }, {passive:false});
-  });
-  // 마우스로 보는 경우(PC 미리보기)도 같게
-  el.addEventListener("mousedown", function(e){
-    e.preventDefault();
-    if(누름타이머) return;
-    el.classList.add("holding");
-    $("tlock-bar").style.width = "100%";
-    누름타이머 = setTimeout(function(){ 그만(); 잠금끄기(true); }, 해제시간);
-  });
-  ["mouseup","mouseleave"].forEach(function(n){ el.addEventListener(n, 그만); });
-  el.addEventListener("click", function(e){ e.preventDefault(); e.stopPropagation(); });
-})();
-
 var 스캐너타이머 = null;
 function 스캐너칸focus(){
   setTimeout(function(){
@@ -1300,8 +1201,6 @@ function 설정읽어들이기(){
   설정.읽기 = $("s-how").value;
   설정.중복무시초 = Math.max(0, parseInt($("s-dup").value,10)||0);
   설정.소리 = $("s-beep").value==="1";
-  설정.터치잠금 = $("s-tlock").value==="1";
-  if(!설정.터치잠금) 잠금끄기(false);
   설정.로트형태 = $("s-shape").value.trim();
   var 옛글자 = 설정.앞글자;
   설정.앞글자 = $("s-letters").value.toUpperCase().replace(/[^A-Z]/g,"");
@@ -1312,7 +1211,7 @@ function 설정읽어들이기(){
   if(옛글자 !== 설정.앞글자 && ocr){ try{ ocr.setParameters(ocr설정값()); }catch(e){} }
   if(설정.읽기==="둘다" || 설정.읽기==="글자") ocr준비하기();
 }
-["s-how","s-dup","s-beep","s-tlock","s-shape","s-letters"].forEach(function(id){
+["s-how","s-dup","s-beep","s-shape","s-letters"].forEach(function(id){
   $(id).addEventListener("input", 설정읽어들이기);
   $(id).addEventListener("change", 설정읽어들이기);
 });
@@ -1419,8 +1318,6 @@ $("f-round").value=설정.차수; $("f-loc").value=설정.구역||""; $("f-who")
 $("s-how").value = 설정.읽기||"둘다";
 $("s-dup").value = 설정.중복무시초;
 $("s-beep").value = 설정.소리?"1":"0";
-if(설정.터치잠금===undefined) 설정.터치잠금 = true;   // 예전 설정이 폰에 남아 있는 경우
-$("s-tlock").value = 설정.터치잠금?"1":"0";
 $("s-shape").value = 설정.로트형태||"";
 $("s-letters").value = 설정.앞글자||"";
 MES = 읽기저장(KM, null);
