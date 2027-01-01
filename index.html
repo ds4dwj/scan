@@ -222,6 +222,8 @@ td.n{text-align:right;white-space:nowrap}
         </div>
         <p class="help">PC에서 <code>MES사전_만들기</code> 를 돌리면 <code>MES사전_날짜.json</code> 이 만들어집니다.
         카톡 '나와의 채팅'으로 폰에 보내고 여기서 불러오세요.
+        <b>PC에서 넣은 것은 폰으로 넘어오지 않습니다</b> — 폰에서 한 번 더 불러와야 합니다.
+        고르기 화면에 안 보이면 '최근' 말고 <b>다운로드</b>나 <b>내 파일</b> 쪽을 보세요.
         불러오면 쏘는 즉시 <b>품번·공정·MES수량</b>이 같이 뜨고,
         <b>MES 재공에 없는 로트</b>는 그 자리에서 알려 줍니다.
         인터넷이나 사내망에 붙지 않습니다. 파일을 한 번 읽어 폰 안에 둘 뿐입니다.</p>
@@ -300,7 +302,11 @@ td.n{text-align:right;white-space:nowrap}
 </main>
 
 <input type="file" id="in-photo" accept="image/*" capture="environment" hidden>
-<input type="file" id="in-mes" accept=".json,application/json,text/plain" hidden>
+<!-- 종류(accept)를 걸지 않는다. 안드로이드는 카톡으로 받은 json 에
+     application/octet-stream 을 붙이는 일이 많은데, 그러면 고르기 목록에서
+     아예 빠져 "파일이 없다" 로 보인다 (2027-01-02 현장에서 실제로 막혔다).
+     엉뚱한 파일을 골라도 MES넣기() 가 내용을 보고 막아 주므로 이게 안전하다. -->
+<input type="file" id="in-mes" hidden>
 <a id="dl" hidden></a>
 <div id="toast"></div>
 
